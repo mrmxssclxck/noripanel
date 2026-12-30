@@ -200,6 +200,7 @@ type UserLinksView struct {
 	Active           bool           `json:"active"`
 	SubscriptionPath string         `json:"subscription_path"`
 	SubscriptionURL  string         `json:"subscription_url"`
+	SubscriptionQR   string         `json:"subscription_qr,omitempty"`
 	Links            []UserLinkView `json:"links"`
 }
 
@@ -229,6 +230,11 @@ func (s *Service) UserLinks(id int64, fallbackHost, origin string) (*UserLinksVi
 	}
 	if origin != "" {
 		view.SubscriptionURL = strings.TrimRight(origin, "/") + view.SubscriptionPath
+	}
+	if view.SubscriptionURL != "" {
+		if qr, qrErr := sub.QRDataURL(view.SubscriptionURL); qrErr == nil {
+			view.SubscriptionQR = qr
+		}
 	}
 	for _, l := range links {
 		qr, err := sub.QRDataURL(l.URI)

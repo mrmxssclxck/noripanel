@@ -195,6 +195,7 @@ export type UserLinksView = {
   active: boolean;
   subscription_path: string;
   subscription_url: string;
+  subscription_qr?: string;
   links: UserLink[];
 };
 

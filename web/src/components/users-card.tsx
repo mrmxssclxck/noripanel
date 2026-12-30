@@ -281,16 +281,28 @@ export function UsersCard({ tick, onChanged }: Props) {
 
             <div className="space-y-2">
               <Label>Ссылка подписки</Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <code className="min-w-0 flex-1 rounded-md bg-secondary p-2 text-xs break-all">{links.subscription_url}</code>
-                <Button size="sm" variant="outline" onClick={() => doCopy(links.subscription_url, "sub")}>
-                  {copied === "sub" ? "Скопировано" : "Копировать"}
-                </Button>
+              <div className="flex flex-wrap items-center gap-4">
+                {links.subscription_qr && (
+                  <img
+                    src={links.subscription_qr}
+                    alt="QR-код ссылки подписки"
+                    className="size-36 shrink-0 rounded-md border bg-white p-1"
+                  />
+                )}
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <code className="min-w-0 flex-1 rounded-md bg-secondary p-2 text-xs break-all">{links.subscription_url}</code>
+                    <Button size="sm" variant="outline" onClick={() => doCopy(links.subscription_url, "sub")}>
+                      {copied === "sub" ? "Скопировано" : "Копировать"}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Отсканируйте QR в приложении (v2rayNG, Hiddify, NekoBox, Mihomo и т.д.) — подписка подключит все
+                    включённые протоколы в формате, который поддерживает клиент. Формат можно задать явно:{" "}
+                    <code>?format=sing-box</code>, <code>?format=clash</code> или <code>?format=v2ray</code>.
+                  </p>
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Формат определяется по User-Agent (sing-box/Hiddify, Clash/Mihomo, остальные — Base64 URI). Можно задать
-                явно: <code>?format=sing-box</code>, <code>?format=clash</code> или <code>?format=v2ray</code>.
-              </p>
             </div>
 
             {links.links.length === 0 ? (
