@@ -45,6 +45,22 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+function safeFileName(name: string): string {
+  return name.trim().replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, "-") || "config";
+}
+
+function downloadFile(filename: string, content: string, mime = "text/plain;charset=utf-8") {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 type Props = {
   tick: number;
   onChanged: () => void;
@@ -355,10 +371,41 @@ export function UsersCard({ tick, onChanged }: Props) {
                         <Button size="sm" variant="outline" onClick={() => doCopy(l.uri, `uri-${l.node_id}`)}>
                           {copied === `uri-${l.node_id}` ? "Скопировано" : "Копировать"}
                         </Button>
-                        {l.mihomo && (
-                          <Button size="sm" variant="outline" onClick={() => doCopy(l.mihomo ?? "", `mihomo-${l.node_id}`)}>
-                            {copied === `mihomo-${l.node_id}` ? "Скопировано" : "Копировать Mihomo"}
+                        {(l.protocol.startsWith("amneziawg") || l.protocol === "masque") && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              const ext = l.protocol === "masque" ? "json" : "conf";
+                              downloadFile(
+                                `${safeFileName(links.user_name)}-${safeFileName(l.name)}.${ext}`,
+                                l.uri,
+                                ext === "json" ? "application/json;charset=utf-8" : "text/plain;charset=utf-8",
+                              );
+                            }}
+                          >
+                            Скачать .{l.protocol === "masque" ? "json" : "conf"}
                           </Button>
+                        )}
+                        {l.mihomo && (
+                          <>
+                            <Button size="sm" variant="outline" onClick={() => doCopy(l.mihomo ?? "", `mihomo-${l.node_id}`)}>
+                              {copied === `mihomo-${l.node_id}` ? "Скопировано" : "Копировать Mihomo"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                downloadFile(
+                                  `${safeFileName(links.user_name)}-${safeFileName(l.name)}.yaml`,
+                                  l.mihomo ?? "",
+                                  "text/yaml;charset=utf-8",
+                                )
+                              }
+                            >
+                              Скачать .yaml
+                            </Button>
+                          </>
                         )}
                       </div>
                     </div>
