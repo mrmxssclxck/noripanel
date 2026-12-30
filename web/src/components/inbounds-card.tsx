@@ -457,6 +457,10 @@ export function InboundsCard({ tick, onChanged }: Props) {
           {routingNotice && <p className="text-sm text-muted-foreground">{routingNotice}</p>}
           <p className="text-xs text-muted-foreground">
             GeoIP/GeoSite требуют geoip.dat и geosite.dat в каталоге ядер (устанавливаются вместе с Xray: nori core install xray).
+            На сервере правило <code>geoip:ru → direct</code> выпускает трафик из этого VPS (IP остаётся IP VPS). Для
+            split-tunneling на устройстве правила также добавляются в клиентские профили Clash/Mihomo и Xray
+            (<code>?format=clash</code>, <code>?format=xray</code>). Для Hysteria2/TUIC/Naive/MASQUE серверные geo-правила
+            не применяются; в Happ/v2rayNG маршрутизацию нужно включить в настройках приложения.
           </p>
         </div>
       </CardContent>

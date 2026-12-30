@@ -18,8 +18,19 @@ type Result struct {
 	ContentType string
 }
 
+// RenderOptions carries routing preferences from the panel into client profiles.
+type RenderOptions struct {
+	DirectGeoIP string // two-letter country code routed directly on the client
+	BlockAds    bool   // block geosite:category-ads-all on the client
+}
+
 // Render builds the subscription payload for the requested format.
 func Render(format string, nodes []Node) (*Result, error) {
+	return RenderWithOptions(format, nodes, RenderOptions{})
+}
+
+// RenderWithOptions builds the subscription payload using client-side routing options.
+func RenderWithOptions(format string, nodes []Node, opts RenderOptions) (*Result, error) {
 	switch format {
 	case FormatLinks:
 		links, err := Links(nodes)
@@ -49,13 +60,13 @@ func Render(format string, nodes []Node) (*Result, error) {
 		}
 		return &Result{Body: body, ContentType: "application/json; charset=utf-8"}, nil
 	case FormatClash:
-		body, err := renderClash(nodes)
+		body, err := renderClash(nodes, opts)
 		if err != nil {
 			return nil, err
 		}
 		return &Result{Body: body, ContentType: "text/yaml; charset=utf-8"}, nil
 	case FormatXray:
-		body, err := renderXray(nodes)
+		body, err := renderXray(nodes, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -215,7 +226,7 @@ func yamlStr(s string) string {
 	return strconv.Quote(s)
 }
 
-func renderClash(nodes []Node) ([]byte, error) {
+func renderClash(nodes []Node, opts RenderOptions) ([]byte, error) {
 	// Clash/Mihomo has no MTProto proxy type; such nodes are Telegram-only links.
 	filtered := make([]Node, 0, len(nodes))
 	for _, n := range nodes {
@@ -380,12 +391,18 @@ func renderClash(nodes []Node) ([]byte, error) {
 	for _, cidr := range []string{"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"} {
 		b.WriteString("  - IP-CIDR," + cidr + ",DIRECT,no-resolve\n")
 	}
+	if opts.BlockAds {
+		b.WriteString("  - GEOSITE,category-ads-all,REJECT\n")
+	}
+	if code := strings.ToUpper(strings.TrimSpace(opts.DirectGeoIP)); len(code) == 2 && code[0] >= 'A' && code[0] <= 'Z' && code[1] >= 'A' && code[1] <= 'Z' {
+		b.WriteString("  - GEOIP," + code + ",DIRECT\n")
+	}
 	b.WriteString("  - MATCH,PROXY\n")
 	return []byte(b.String()), nil
 }
 
 // renderXray builds an Xray client config (first outbound = active proxy) for routers: Keenetic/XKeen, OpenWrt/Nikki.
-func renderXray(nodes []Node) ([]byte, error) {
+func renderXray(nodes []Node, opts RenderOptions) ([]byte, error) {
 	names := NodeNames(nodes)
 	outbounds := make([]map[string]any, 0, len(nodes)+1)
 	for i, n := range nodes {
@@ -488,6 +505,25 @@ func renderXray(nodes []Node) ([]byte, error) {
 		outbounds = append(outbounds, out)
 	}
 	outbounds = append(outbounds, map[string]any{"tag": "direct", "protocol": "freedom", "settings": map[string]any{}})
+	if opts.BlockAds {
+		outbounds = append(outbounds, map[string]any{"tag": "block", "protocol": "blackhole", "settings": map[string]any{}})
+	}
+	rules := []map[string]any{{
+		"type": "field", "outboundTag": "direct",
+		"ip": []string{"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10"},
+	}}
+	domainStrategy := "AsIs"
+	if opts.BlockAds {
+		rules = append(rules, map[string]any{
+			"type": "field", "outboundTag": "block", "domain": []string{"geosite:category-ads-all"},
+		})
+	}
+	if code := strings.ToLower(strings.TrimSpace(opts.DirectGeoIP)); len(code) == 2 && code[0] >= 'a' && code[0] <= 'z' && code[1] >= 'a' && code[1] <= 'z' {
+		rules = append(rules, map[string]any{
+			"type": "field", "outboundTag": "direct", "ip": []string{"geoip:" + code},
+		})
+		domainStrategy = "IPIfNonMatch"
+	}
 	config := map[string]any{
 		"log": map[string]any{"loglevel": "warning"},
 		"inbounds": []map[string]any{
@@ -496,11 +532,8 @@ func renderXray(nodes []Node) ([]byte, error) {
 		},
 		"outbounds": outbounds,
 		"routing": map[string]any{
-			"domainStrategy": "AsIs",
-			"rules": []map[string]any{{
-				"type": "field", "outboundTag": "direct",
-				"ip": []string{"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10"},
-			}},
+			"domainStrategy": domainStrategy,
+			"rules":          rules,
 		},
 	}
 	body, err := json.MarshalIndent(config, "", "  ")

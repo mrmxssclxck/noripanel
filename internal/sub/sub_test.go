@@ -182,6 +182,43 @@ func TestRenderV2RayAndLinks(t *testing.T) {
 	}
 }
 
+func TestRenderClientRoutingOptions(t *testing.T) {
+	u := models.User{ID: 3, UUID: "33333333-3333-4333-8333-333333333333", Password: "pw-3", SSKey: "AAAAAAAAAAAAAAAAAAAAAA=="}
+	nodes := []Node{{
+		ID: 20, Name: "TUIC", Protocol: singbox.ProtocolTUICV5, Host: "hy.example.com", Port: 18443, User: u,
+		SB: singbox.InboundConfig{Domain: "hy.example.com", Congestion: "bbr"},
+	}}
+	res, err := RenderWithOptions(FormatClash, nodes, RenderOptions{DirectGeoIP: "ru", BlockAds: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(res.Body)
+	if !strings.Contains(body, "GEOSITE,category-ads-all,REJECT") || !strings.Contains(body, "GEOIP,RU,DIRECT") {
+		t.Errorf("clash rules missing geo routing:\n%s", body)
+	}
+	iAds := strings.Index(body, "GEOSITE,category-ads-all,REJECT")
+	iGeo := strings.Index(body, "GEOIP,RU,DIRECT")
+	if iAds == -1 || iGeo == -1 || iAds > iGeo {
+		t.Errorf("ads rule must precede geoip direct rule")
+	}
+	xres, err := RenderWithOptions(FormatXray, []Node{{
+		ID: 1, Name: "R", Protocol: xray.ProtocolVLESSReality, Host: "vpn.example.com", Port: 443, User: u,
+		Config: xray.InboundConfig{SNI: "www.microsoft.com", PublicKey: "pk", ShortIDs: []string{"aa"}},
+	}}, RenderOptions{DirectGeoIP: "ru", BlockAds: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	xbody := string(xres.Body)
+	for _, want := range []string{`"protocol": "blackhole"`, `"geosite:category-ads-all"`, `"geoip:ru"`, `"domainStrategy": "IPIfNonMatch"`, `"protocol": "vless"`} {
+		if !strings.Contains(xbody, want) {
+			t.Errorf("xray profile missing %q", want)
+		}
+	}
+	if strings.Index(xbody, `"protocol": "vless"`) > strings.Index(xbody, `"protocol": "blackhole"`) {
+		t.Error("first xray outbound must remain the proxy node")
+	}
+}
+
 func TestRenderSingBox(t *testing.T) {
 	nodes := testNodes(t)
 	res, err := Render(FormatSingBox, nodes)
