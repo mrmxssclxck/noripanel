@@ -621,6 +621,74 @@ func TestMieruInbound(t *testing.T) {
 	}
 }
 
+func TestCascadeEntryHost(t *testing.T) {
+	ctx := context.Background()
+	p, _ := newTestService(t)
+	installFakeXray(t, p)
+	installFakeSingBox(t, p)
+	if _, err := p.IssueCert(ctx, CertInput{Domain: "finland.example", SelfSigned: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.CreateInbound(ctx, InboundInput{Name: "Reality", Protocol: xray.ProtocolVLESSReality, Port: 8443}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.CreateInbound(ctx, InboundInput{Name: "WS", Protocol: xray.ProtocolVLESSWSTLS, Port: 2053, InboundOptions: xray.InboundOptions{Domain: "finland.example"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SaveSubscriptionSettings("finland.example"); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SaveCascadeSettings("http://bad"); err == nil {
+		t.Error("entry host with scheme must fail")
+	}
+	if err := p.SaveCascadeSettings("ru.example"); err != nil {
+		t.Fatal(err)
+	}
+	cs := p.CascadeSettings()
+	if cs.EntryHost != "ru.example" || cs.TargetHost != "finland.example" || len(cs.Ports) != 2 || cs.Ports[0] != 2053 || cs.Ports[1] != 8443 {
+		t.Errorf("unexpected cascade settings: %+v", cs)
+	}
+	if !strings.Contains(cs.RelayCmd, "nori relay --target finland.example --ports 2053,8443") {
+		t.Errorf("relay command = %q", cs.RelayCmd)
+	}
+	u, err := p.CreateUser(ctx, UserInput{Name: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	links, err := p.UserLinks(u.ID, "127.0.0.1", "https://panel.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range links.Links {
+		if l.Host != "ru.example" {
+			t.Errorf("link %s host = %q, want ru.example", l.Name, l.Host)
+		}
+	}
+	full, _ := p.loadUserLocked(u.ID)
+	subRes, _, err := p.Subscription(full.Token, sub.FormatLinks, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(subRes.Body)
+	if strings.Contains(body, "@finland.example:") || strings.Contains(body, "@finland.example?") {
+		t.Errorf("subscription must use entry host, got:\n%s", body)
+	}
+	if strings.Count(body, "@ru.example:") != 2 {
+		t.Errorf("subscription must contain two ru.example links, got:\n%s", body)
+	}
+	if !strings.Contains(body, "sni=finland.example") || !strings.Contains(body, "sni=www.microsoft.com") {
+		t.Errorf("SNI must stay unchanged with entry host:\n%s", body)
+	}
+	// Clearing entry host restores the original hosts.
+	if err := p.SaveCascadeSettings(""); err != nil {
+		t.Fatal(err)
+	}
+	subRes, _, _ = p.Subscription(full.Token, sub.FormatLinks, "127.0.0.1")
+	if strings.Contains(string(subRes.Body), "@ru.example:") {
+		t.Error("entry host must be removed after clearing")
+	}
+}
+
 func TestPanelPortsReservedWhenHTTPSEnabled(t *testing.T) {
 	ctx := context.Background()
 	p, _ := newTestService(t)

@@ -178,6 +178,13 @@ export type SubscriptionSettings = {
   server_address: string;
 };
 
+export type CascadeSettings = {
+  entry_host: string;
+  target_host: string;
+  ports: number[];
+  relay_cmd?: string;
+};
+
 export type UserLink = {
   node_id: number;
   name: string;
@@ -334,6 +341,9 @@ export const api = {
   subscriptionSettings: () => request<SubscriptionSettings>("/api/settings/subscription"),
   saveSubscriptionSettings: (server_address: string) =>
     request<SubscriptionSettings>("/api/settings/subscription", { method: "PUT", body: { server_address } }),
+  cascadeSettings: () => request<CascadeSettings>("/api/settings/cascade"),
+  saveCascadeSettings: (entry_host: string) =>
+    request<CascadeSettings>("/api/settings/cascade", { method: "PUT", body: { entry_host } }),
 
   certs: () => request<{ certs: Cert[] }>("/api/certs"),
   issueCert: (body: CertInput) => request<{ cert: Cert }>("/api/certs", { method: "POST", body }),

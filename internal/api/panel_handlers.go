@@ -249,6 +249,24 @@ func (s *Server) putSubSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, s.panel.SubscriptionSettings())
 }
 
+func (s *Server) getCascadeSettings(c *gin.Context) {
+	c.JSON(http.StatusOK, s.panel.CascadeSettings())
+}
+
+func (s *Server) putCascadeSettings(c *gin.Context) {
+	var req struct {
+		EntryHost string `json:"entry_host"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	if err := s.panel.SaveCascadeSettings(req.EntryHost); err != nil {
+		panelError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, s.panel.CascadeSettings())
+}
+
 func (s *Server) getSSH(c *gin.Context) {
 	c.JSON(http.StatusOK, s.panel.SSH())
 }

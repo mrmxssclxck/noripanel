@@ -73,6 +73,8 @@ func New(d *sql.DB, a *auth.Service, p *panel.Service) *gin.Engine {
 	authed.POST("/users/:id/reset-traffic", s.resetUserTraffic)
 	authed.GET("/settings/subscription", s.getSubSettings)
 	authed.PUT("/settings/subscription", s.putSubSettings)
+	authed.GET("/settings/cascade", s.getCascadeSettings)
+	authed.PUT("/settings/cascade", s.putCascadeSettings)
 	authed.GET("/settings/routing", s.getRoutingSettings)
 	authed.PUT("/settings/routing", s.putRoutingSettings)
 	authed.GET("/settings/telegram", s.getTelegramSettings)

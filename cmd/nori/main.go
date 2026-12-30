@@ -30,6 +30,7 @@ import (
 	"nori/internal/cores"
 	"nori/internal/db"
 	"nori/internal/panel"
+	"nori/internal/relay"
 	"nori/internal/selfupdate"
 	"nori/internal/sys"
 	"nori/internal/xray"
@@ -67,6 +68,8 @@ func main() {
 		err = runHTTPS(args)
 	case "ssh":
 		err = runSSH(args)
+	case "relay":
+		err = runRelay(args)
 	case "inbound":
 		err = runInbound(args)
 	case "user":
@@ -121,6 +124,8 @@ func printHelp() {
                                     vless-ws-tls, shadowsocks-2022)
   user [list|add <имя> [--limit-gb N] [--expire-days N]|remove <id>|enable <id>|disable <id>]
                                     пользователи и лимиты трафика
+  relay --target <host> --ports <p1,p2,...> [--listen 0.0.0.0]
+                                    прозрачный TCP+UDP ретранслятор входного узла (RU → VPS с панелью)
   update [--check] [--repo owner/repo]
                                     обновление из GitHub Releases (nori-linux-amd64/arm64),
                                     токен — /etc/nori/github-token или GITHUB_TOKEN
@@ -762,6 +767,41 @@ func runRestore(args []string) error {
 		return err
 	}
 	fmt.Printf("Резервная копия восстановлена в %s. Запустите службу: systemctl start nori\n", config.Dir())
+	return nil
+}
+
+func runRelay(args []string) error {
+	fs := flag.NewFlagSet("relay", flag.ContinueOnError)
+	target := fs.String("target", "", "exit server host (IP or domain)")
+	portsStr := fs.String("ports", "", "comma-separated ports to forward (TCP+UDP)")
+	listen := fs.String("listen", "0.0.0.0", "listen address")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*target) == "" || strings.TrimSpace(*portsStr) == "" {
+		return errors.New("использование: nori relay --target <vps-host> --ports 8443,2053,9443 [--listen 0.0.0.0]")
+	}
+	var ports []int
+	for _, part := range strings.Split(*portsStr, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		p, err := strconv.Atoi(part)
+		if err != nil || p < 1 || p > 65535 {
+			return fmt.Errorf("некорректный порт %q", part)
+		}
+		ports = append(ports, p)
+	}
+	r, err := relay.Start(relay.Options{ListenHost: *listen, TargetHost: *target, Ports: ports})
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	fmt.Printf("NoriPanel relay: TCP+UDP ports %s → %s\n", *portsStr, *target)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	<-ctx.Done()
 	return nil
 }
 

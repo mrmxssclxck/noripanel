@@ -72,6 +72,7 @@ func (s *Service) subscriptionNodesLocked(u models.User, fallbackHost string) ([
 		return nil, err
 	}
 	serverAddr := s.serverAddressLocked()
+	entryHost := s.entryHostLocked()
 	var nodes []sub.Node
 	for _, ib := range inbounds {
 		// Embedded AmneziaWG inbounds are exposed as .conf/Mihomo links in UserLinks, not as subscription nodes.
@@ -87,7 +88,10 @@ func (s *Service) subscriptionNodesLocked(u models.User, fallbackHost string) ([
 			if err != nil {
 				continue
 			}
-			host := serverAddr
+			host := entryHost
+			if host == "" {
+				host = serverAddr
+			}
 			if host == "" {
 				host = fallbackHost
 			}
@@ -105,7 +109,10 @@ func (s *Service) subscriptionNodesLocked(u models.User, fallbackHost string) ([
 				continue
 			}
 			// The FakeTLS domain is only a disguise; Telegram clients connect to the server address itself.
-			host := serverAddr
+			host := entryHost
+			if host == "" {
+				host = serverAddr
+			}
 			if host == "" {
 				host = fallbackHost
 			}
@@ -122,9 +129,12 @@ func (s *Service) subscriptionNodesLocked(u models.User, fallbackHost string) ([
 			if err != nil {
 				continue
 			}
-			host := serverAddr
-			if sc.Domain != "" {
-				host = sc.Domain
+			host := entryHost
+			if host == "" {
+				host = serverAddr
+				if sc.Domain != "" {
+					host = sc.Domain
+				}
 			}
 			if host == "" {
 				host = fallbackHost
@@ -141,9 +151,12 @@ func (s *Service) subscriptionNodesLocked(u models.User, fallbackHost string) ([
 		if err != nil {
 			continue
 		}
-		host := serverAddr
-		if cfg.Domain != "" {
-			host = cfg.Domain
+		host := entryHost
+		if host == "" {
+			host = serverAddr
+			if cfg.Domain != "" {
+				host = cfg.Domain
+			}
 		}
 		if host == "" {
 			host = fallbackHost
@@ -251,6 +264,7 @@ func (s *Service) UserLinks(id int64, fallbackHost, origin string) (*UserLinksVi
 		return nil, err
 	}
 	serverAddr := s.serverAddressLocked()
+	entryHost := s.entryHostLocked()
 	secret, secretErr := base64.StdEncoding.DecodeString(u.SSKey)
 	for _, ib := range inbounds {
 		if !awg.ValidProtocol(ib.Protocol) || secretErr != nil || len(secret) < 32 {
@@ -260,7 +274,10 @@ func (s *Service) UserLinks(id int64, fallbackHost, origin string) (*UserLinksVi
 		if err != nil {
 			continue
 		}
-		host := serverAddr
+		host := entryHost
+		if host == "" {
+			host = serverAddr
+		}
 		if host == "" {
 			host = fallbackHost
 		}
@@ -301,9 +318,12 @@ func (s *Service) UserLinks(id int64, fallbackHost, origin string) (*UserLinksVi
 		if err != nil {
 			continue
 		}
-		host := sc.Domain
+		host := entryHost
 		if host == "" {
-			host = serverAddr
+			host = sc.Domain
+			if host == "" {
+				host = serverAddr
+			}
 		}
 		if host == "" {
 			host = fallbackHost
