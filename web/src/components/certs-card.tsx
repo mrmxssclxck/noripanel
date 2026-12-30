@@ -42,7 +42,7 @@ export function CertsCard({ tick, onChanged }: Props) {
     api
       .certs()
       .then(({ certs }) => {
-        setList(certs);
+        setList(certs ?? []);
         setError("");
       })
       .catch((err) => setError(errorMessage(err)));

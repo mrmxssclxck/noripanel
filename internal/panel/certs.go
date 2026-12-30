@@ -76,7 +76,7 @@ func (s *Service) loadCertsLocked() ([]CertView, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []CertView
+	out := make([]CertView, 0)
 	for rows.Next() {
 		c, err := scanCert(rows)
 		if err != nil {

@@ -73,7 +73,7 @@ export function UsersCard({ tick, onChanged }: Props) {
       .catch(() => {});
     api
       .groups()
-      .then(({ groups: gs }) => setGroups(gs))
+      .then(({ groups: gs }) => setGroups(gs ?? []))
       .catch(() => {});
   }, [tick]);
 

@@ -34,7 +34,7 @@ func (s *Service) listGroupsLocked() ([]Group, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Group
+	out := make([]Group, 0)
 	for rows.Next() {
 		var g Group
 		var created string
