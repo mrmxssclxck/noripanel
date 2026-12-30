@@ -250,58 +250,6 @@ func TestPanelEndpointsBasic(t *testing.T) {
 		t.Errorf("delete cert = %d: %s", rec.Code, rec.Body.String())
 	}
 
-	// SSH cascade settings.
-	rec = do(t, h, http.MethodGet, "/api/ssh", nil, "", cookie)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("get ssh = %d: %s", rec.Code, rec.Body.String())
-	}
-	sshView := decode[struct {
-		Enabled   bool   `json:"enabled"`
-		PublicKey string `json:"public_key"`
-		Status    struct {
-			Running    bool   `json:"running"`
-			ListenAddr string `json:"listen_addr"`
-		} `json:"status"`
-	}](t, rec)
-	if sshView.Enabled || !strings.HasPrefix(sshView.PublicKey, "ssh-ed25519 ") {
-		t.Errorf("unexpected initial ssh view: %+v", sshView)
-	}
-	if rec := do(t, h, http.MethodPut, "/api/ssh", map[string]any{"enabled": true, "host": "", "port": 22, "user": "root"}, "", cookie); rec.Code != http.StatusBadRequest {
-		t.Errorf("put invalid ssh = %d, want 400", rec.Code)
-	}
-	addr := freeAPIAddr(t)
-	rec = do(t, h, http.MethodPut, "/api/ssh", map[string]any{
-		"enabled": true, "host": "127.0.0.1", "port": 22, "user": "exit", "mode": "fallback", "local_addr": addr,
-	}, "", cookie)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("enable ssh = %d: %s", rec.Code, rec.Body.String())
-	}
-	enabledSSH := decode[struct {
-		Enabled bool `json:"enabled"`
-		Status  struct {
-			Running    bool   `json:"running"`
-			ListenAddr string `json:"listen_addr"`
-			Exit       string `json:"exit"`
-		} `json:"status"`
-	}](t, rec)
-	if !enabledSSH.Enabled || !enabledSSH.Status.Running || enabledSSH.Status.ListenAddr != addr || enabledSSH.Status.Exit != "exit@127.0.0.1:22" {
-		t.Errorf("unexpected enabled ssh view: %+v", enabledSSH)
-	}
-	rec = do(t, h, http.MethodPut, "/api/ssh", map[string]any{
-		"enabled": false, "host": "127.0.0.1", "port": 22, "user": "exit", "mode": "fallback", "local_addr": addr,
-	}, "", cookie)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("disable ssh = %d: %s", rec.Code, rec.Body.String())
-	}
-	if disabled := decode[struct {
-		Enabled bool `json:"enabled"`
-		Status  struct {
-			Running bool `json:"running"`
-		} `json:"status"`
-	}](t, rec); disabled.Enabled || disabled.Status.Running {
-		t.Errorf("ssh cascade must be disabled: %+v", disabled)
-	}
-
 	// Groups CRUD.
 	rec = do(t, h, http.MethodPost, "/api/groups", map[string]any{"name": "Family", "description": "test"}, "", cookie)
 	if rec.Code != http.StatusCreated {

@@ -14,7 +14,6 @@ import { CoreCard } from "@/components/core-card";
 import { InboundsCard } from "@/components/inbounds-card";
 import { UsersCard } from "@/components/users-card";
 import { CertsCard } from "@/components/certs-card";
-import { SSHCascadeCard } from "@/components/ssh-card";
 import { CascadeEntryCard } from "@/components/cascade-entry-card";
 import { CdnCard } from "@/components/cdn-card";
 import { TelegramCard } from "@/components/telegram-card";
@@ -309,7 +308,7 @@ const NAV_ITEMS: { id: Section; label: string; hint: string; title: string; desc
     label: "Каскад",
     hint: "RU → SSH → VPS",
     title: "Каскад",
-    description: "Входной узел в RU и SSH-туннель до этого сервера, плюс SSH-каскад.",
+    description: "Входной узел в RU и SSH-туннель до этого сервера.",
   },
   {
     id: "cdn",
@@ -452,7 +451,6 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
             {section === "cascade" && (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <CascadeEntryCard tick={tick} onChanged={changed} />
-                <SSHCascadeCard tick={tick} onChanged={changed} />
               </div>
             )}
 

@@ -224,37 +224,6 @@ export type UserLinksView = {
   links: UserLink[];
 };
 
-export type SSHStatus = {
-  running: boolean;
-  connected: boolean;
-  listen_addr: string;
-  exit: string;
-  connected_at?: string;
-  reconnects: number;
-  last_error?: string;
-};
-
-export type SSHView = {
-  enabled: boolean;
-  host: string;
-  port: number;
-  user: string;
-  mode: "fallback" | "strict";
-  local_addr: string;
-  public_key: string;
-  fingerprint: string;
-  status: SSHStatus;
-};
-
-export type SSHInput = {
-  enabled: boolean;
-  host: string;
-  port: number;
-  user: string;
-  mode: "fallback" | "strict";
-  local_addr?: string;
-};
-
 export type Cert = {
   id: number;
   domain: string;
@@ -375,7 +344,4 @@ export const api = {
       body: { domain },
     }),
   disablePanelHTTPS: () => request<{ enabled: boolean; domain: string }>("/api/https", { method: "DELETE" }),
-
-  ssh: () => request<SSHView>("/api/ssh"),
-  saveSSH: (body: SSHInput) => request<SSHView>("/api/ssh", { method: "PUT", body }),
 };

@@ -96,8 +96,6 @@ func New(d *sql.DB, a *auth.Service, p *panel.Service) *gin.Engine {
 	authed.GET("/https", s.getPanelHTTPS)
 	authed.POST("/https", s.setPanelHTTPS)
 	authed.DELETE("/https", s.disablePanelHTTPS)
-	authed.GET("/ssh", s.getSSH)
-	authed.PUT("/ssh", s.putSSH)
 
 	s.serveStatic(r)
 	return r

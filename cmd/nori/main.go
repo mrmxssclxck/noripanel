@@ -66,8 +66,6 @@ func main() {
 		err = runCert(args)
 	case "https":
 		err = runHTTPS(args)
-	case "ssh":
-		err = runSSH(args)
 	case "relay":
 		err = runRelay(args)
 	case "relay-agent":
@@ -119,8 +117,6 @@ func printHelp() {
                                     или самоподписанные
   https [status|enable <домен|IP>|disable]
                                     HTTPS самой веб-панели с выбранным сертификатом
-  ssh [status|key|enable <user@host[:port]> [--mode fallback|strict] [--local адрес]|disable]
-                                    SSH-каскад Entry → Exit (SOCKS5 через SSH-туннель)
   inbound [list|add ...|remove <id>|enable <id>|disable <id>]
                                     инбаунды Xray (vless-reality, vless-xhttp-reality,
                                     vless-ws-tls, shadowsocks-2022)
@@ -853,8 +849,8 @@ func runRelayAgent(args []string) error {
 }
 
 func parseSSHTarget(target string) (user, host string, port int, err error) {
-	user = panel.DefaultSSHUser
-	port = panel.DefaultSSHPort
+	user = "root"
+	port = 22
 	if i := strings.Index(target, "@"); i >= 0 {
 		user = target[:i]
 		target = target[i+1:]
@@ -879,73 +875,6 @@ func parseSSHTarget(target string) (user, host string, port int, err error) {
 		return "", "", 0, errors.New("некорректный адрес Exit-узла")
 	}
 	return user, host, port, nil
-}
-
-func runSSH(args []string) error {
-	action := "status"
-	if len(args) > 0 && args[0] != "" {
-		action = args[0]
-	}
-	d, p, err := openPanel()
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	switch action {
-	case "status":
-		v := p.SSH()
-		state := "выключен"
-		if v.Enabled {
-			state = "включён"
-		}
-		mode := "fallback (прямое соединение, пока туннель недоступен)"
-		if v.Mode == panel.SSHModeStrict {
-			mode = "strict (только через Exit)"
-		}
-		fmt.Printf("SSH-каскад: %s\n", state)
-		fmt.Printf("Exit: %s@%s:%d\nРежим: %s\nЛокальный SOCKS5: %s\n", v.User, v.Host, v.Port, mode, v.LocalAddr)
-		if v.PublicKey != "" {
-			fmt.Printf("Публичный ключ (добавьте в ~/.ssh/authorized_keys на Exit):\n%s\n", v.PublicKey)
-		}
-		fmt.Printf("Отпечаток ключа: %s\n", v.Fingerprint)
-		fmt.Println("Живой статус туннеля отображается в веб-панели (карточка «SSH-каскад»).")
-	case "key":
-		v := p.SSH()
-		fmt.Print(v.PublicKey)
-		fmt.Printf("\nОтпечаток: %s\n", v.Fingerprint)
-	case "enable":
-		fs := flag.NewFlagSet("ssh enable", flag.ContinueOnError)
-		mode := fs.String("mode", panel.SSHModeFallback, "fallback|strict")
-		local := fs.String("local", panel.DefaultSSHLocalAddr, "local SOCKS5 listen address")
-		if len(args) < 2 {
-			return errors.New("использование: nori ssh enable <user@host[:port]> [--mode fallback|strict] [--local 127.0.0.1:10808]")
-		}
-		if err := fs.Parse(args[1:]); err != nil {
-			return err
-		}
-		user, host, port, err := parseSSHTarget(fs.Arg(0))
-		if err != nil {
-			return err
-		}
-		in := panel.SSHInput{Enabled: true, Host: host, Port: port, User: user, Mode: *mode, LocalAddr: *local}
-		if err := p.SaveSSHConfig(in); err != nil {
-			return err
-		}
-		v := p.SSH()
-		fmt.Printf("SSH-каскад сохранён: %s@%s:%d, режим %s, SOCKS5 %s\n", user, host, port, *mode, *local)
-		fmt.Printf("Добавьте публичный ключ на Exit (~/.ssh/authorized_keys):\n%s\n", v.PublicKey)
-		fmt.Println("Затем перезапустите `nori serve`.")
-	case "disable":
-		cur := p.SSH()
-		in := panel.SSHInput{Enabled: false, Host: cur.Host, Port: cur.Port, User: cur.User, Mode: cur.Mode, LocalAddr: cur.LocalAddr}
-		if err := p.SaveSSHConfig(in); err != nil {
-			return err
-		}
-		fmt.Println("SSH-каскад выключен. Перезапустите `nori serve`.")
-	default:
-		return errors.New("использование: nori ssh [status|key|enable <user@host[:port]> [--mode fallback|strict] [--local адрес]|disable]")
-	}
-	return nil
 }
 
 func runInbound(args []string) error {
@@ -1128,8 +1057,7 @@ NoriPanel — главное меню
  10) Инбаунды: список
  11) Пользователи: список
  12) HTTPS панели: status / enable <домен|IP> / disable
- 13) SSH-каскад: status / key / enable <user@host[:port]> / disable
- 14) Проверить обновления (nori update --check)
+ 13) Проверить обновления (nori update --check)
   0) Выход
 `
 
@@ -1189,9 +1117,6 @@ func menu() {
 			line := prompt("Команда https [status/enable <домен|IP>/disable]: ")
 			report(runHTTPS(strings.Fields(line)))
 		case "13":
-			line := prompt("Команда ssh [status/key/enable <user@host[:port]>/disable]: ")
-			report(runSSH(strings.Fields(line)))
-		case "14":
 			report(runUpdate([]string{"--check"}))
 		case "0", "q", "exit":
 			return

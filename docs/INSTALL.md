@@ -267,20 +267,7 @@ RU-сервер сам подключается по SSH к VPS с панель�
 
 Для протоколов с доменом (WS/XHTTP+TLS, Trojan gRPC, NaiveProxy, MASQUE) клиент подключается по IP RU-узла, но TLS-проверка идёт по домену с сертификатом VPS; REALITY проксируется по SSH до Finland-VPS без терминации.
 
-## 12. SSH-каскад (Entry → Exit)
-
-На Entry-VPS (где стоит панель):
-
-```bash
-nori ssh key          # покажет публичный ключ ed25519
-nori ssh enable root@<IP-Exit>:22 --mode fallback
-# добавьте показанный ключ в ~/.ssh/authorized_keys на Exit-узле
-systemctl restart nori
-```
-
-Режимы: `fallback` — при недоступности SSH-туннеля трафик идёт напрямую; `strict` — только через Exit. Текущий статус туннеля и включение/выключение доступны в панели (карточка «SSH-каскад»). Для применения из CLI требуется перезапуск службы; через веб-панель изменения применяются сразу.
-
-## 13. Обновление
+## 12. Обновление
 
 Релизы публикуются в GitHub Releases с ассетами `nori-linux-amd64`, `nori-linux-arm64`, `SHA256SUMS` (workflow `.github/workflows/release.yml`).
 

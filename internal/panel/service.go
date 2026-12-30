@@ -19,7 +19,6 @@ import (
 	"nori/internal/models"
 	"nori/internal/relay"
 	"nori/internal/secret"
-	"nori/internal/sshtunnel"
 	"nori/internal/xray"
 )
 
@@ -46,8 +45,6 @@ type Service struct {
 	sbSampler   *sbSampler
 	clashSecret string       // per-process secret for the sing-box Clash API on 127.0.0.1
 	relayAgent  *relay.Agent // loopback UDP-over-SSH agent for the RU entry relay
-	sshCfg      SSHConfig
-	sshTun      *sshtunnel.Tunnel
 
 	certMu sync.Mutex // serializes ACME issuance
 
@@ -90,7 +87,6 @@ func NewDefault(d *sql.DB) *Service {
 
 func (s *Service) Close() {
 	s.mu.Lock()
-	s.stopSSHLocked()
 	if s.awgRT != nil {
 		s.awgRT.Close()
 	}
@@ -345,7 +341,7 @@ func (s *Service) buildConfigLocked(now time.Time) ([]byte, error) {
 	}
 	return xray.BuildConfig(xray.BuildInput{
 		Inbounds: inbounds, Users: users, Certs: certMap,
-		StatsListen: s.statsListen, Cascade: s.sshCascadeLocked(), BlockPrivateIPs: s.blockPrivateIPsLocked(),
+		StatsListen: s.statsListen, BlockPrivateIPs: s.blockPrivateIPsLocked(),
 		BlockAds: s.blockAdsLocked(), DirectGeoIP: s.directGeoIPLocked(), Now: now,
 	})
 }

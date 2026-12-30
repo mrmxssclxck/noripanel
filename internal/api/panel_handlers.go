@@ -265,23 +265,6 @@ func (s *Server) putCascadeSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, s.panel.CascadeSettings())
 }
 
-func (s *Server) getSSH(c *gin.Context) {
-	c.JSON(http.StatusOK, s.panel.SSH())
-}
-
-func (s *Server) putSSH(c *gin.Context) {
-	var in panel.SSHInput
-	if !bindJSON(c, &in) {
-		return
-	}
-	view, err := s.panel.SaveSSH(c.Request.Context(), in)
-	if err != nil {
-		panelError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, view)
-}
-
 func (s *Server) getPanelHTTPS(c *gin.Context) {
 	domain, _, _, err := s.panel.PanelTLS()
 	if err != nil {
