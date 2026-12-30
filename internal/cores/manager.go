@@ -32,9 +32,10 @@ type Installed struct {
 }
 
 type release struct {
-	TagName string         `json:"tag_name"`
-	Draft   bool           `json:"draft"`
-	Assets  []releaseAsset `json:"assets"`
+	TagName    string         `json:"tag_name"`
+	Draft      bool           `json:"draft"`
+	Prerelease bool           `json:"prerelease"`
+	Assets     []releaseAsset `json:"assets"`
 }
 
 type releaseAsset struct {
@@ -164,16 +165,10 @@ func (m *Manager) Install(ctx context.Context, name string) (*Installed, error) 
 	return &Installed{Name: name, Version: rel.TagName, Path: dst}, nil
 }
 
-func (m *Manager) latestRelease(ctx context.Context, repo string, includePrerelease bool) (*release, error) {
-	base := strings.TrimRight(m.APIBase, "/")
-	url := base + "/repos/" + repo + "/releases/latest"
-	if includePrerelease {
-		// GitHub returns releases (including prereleases) newest first; skip drafts.
-		url = base + "/repos/" + repo + "/releases?per_page=30"
-	}
+func (m *Manager) githubGet(ctx context.Context, url string) ([]byte, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
@@ -183,27 +178,61 @@ func (m *Manager) latestRelease(ctx context.Context, repo string, includePrerele
 	}
 	resp, err := m.httpClient().Do(req)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, fmt.Errorf("github api: %s: %s", resp.Status, strings.TrimSpace(string(body)))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, resp.StatusCode, err
 	}
+	if resp.StatusCode != http.StatusOK {
+		msg := strings.TrimSpace(string(body))
+		if len(msg) > 512 {
+			msg = msg[:512]
+		}
+		return nil, resp.StatusCode, fmt.Errorf("github api: %s: %s", resp.Status, msg)
+	}
+	return body, resp.StatusCode, nil
+}
+
+func (m *Manager) releaseList(ctx context.Context, repo string, includePrerelease bool) (*release, error) {
+	base := strings.TrimRight(m.APIBase, "/")
+	body, _, err := m.githubGet(ctx, base+"/repos/"+repo+"/releases?per_page=30")
+	if err != nil {
+		return nil, err
+	}
+	var list []release
+	if err := json.Unmarshal(body, &list); err != nil {
+		return nil, err
+	}
+	for i := range list {
+		if list[i].Draft || list[i].TagName == "" {
+			continue
+		}
+		if list[i].Prerelease && !includePrerelease {
+			continue
+		}
+		return &list[i], nil
+	}
+	return nil, errors.New("github api: no published releases found")
+}
+
+func (m *Manager) latestRelease(ctx context.Context, repo string, includePrerelease bool) (*release, error) {
+	base := strings.TrimRight(m.APIBase, "/")
 	if includePrerelease {
-		var list []release
-		if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&list); err != nil {
-			return nil, err
+		// GitHub returns releases (including prereleases) newest first; skip drafts.
+		return m.releaseList(ctx, repo, true)
+	}
+	body, status, err := m.githubGet(ctx, base+"/repos/"+repo+"/releases/latest")
+	if err != nil {
+		// The /releases/latest endpoint occasionally returns a transient 404; fall back to the releases list.
+		if status == http.StatusNotFound {
+			return m.releaseList(ctx, repo, false)
 		}
-		for i := range list {
-			if !list[i].Draft && list[i].TagName != "" {
-				return &list[i], nil
-			}
-		}
-		return nil, errors.New("github api: no published releases found")
+		return nil, err
 	}
 	var rel release
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&rel); err != nil {
+	if err := json.Unmarshal(body, &rel); err != nil {
 		return nil, err
 	}
 	if rel.TagName == "" {

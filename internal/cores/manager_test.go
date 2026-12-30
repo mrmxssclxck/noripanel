@@ -180,6 +180,32 @@ func TestInstallRejectsWrongDigestAndMissingAsset(t *testing.T) {
 	}
 }
 
+func TestLatestReleaseFallsBackOn404(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/XTLS/Xray-core/releases/latest":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"Not Found"}`))
+		case "/repos/XTLS/Xray-core/releases":
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"tag_name": "v2.0.0-beta.1", "prerelease": true, "draft": false, "assets": []any{}},
+				{"tag_name": "v1.9.0", "prerelease": false, "draft": false, "assets": []any{}},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	m := &Manager{BinDir: t.TempDir(), Client: srv.Client(), APIBase: srv.URL}
+	rel, err := m.latestRelease(context.Background(), "XTLS/Xray-core", false)
+	if err != nil {
+		t.Fatalf("latestRelease fallback: %v", err)
+	}
+	if rel.TagName != "v1.9.0" {
+		t.Errorf("tag = %q, want stable v1.9.0", rel.TagName)
+	}
+}
+
 func TestInstallSingBoxPrefersPrerelease(t *testing.T) {
 	tg := makeTarGz(t, map[string][]byte{
 		"sing-box-1.15.0-beta.7-linux-amd64/sing-box": []byte("beta-binary"),
