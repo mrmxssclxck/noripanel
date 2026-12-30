@@ -1,0 +1,435 @@
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+
+import { api, errorMessage, type ClientUser, type ClientUserInput, type Group, type UserLinksView } from "@/lib/api";
+import { formatBytes, formatDate, PROTOCOL_LABELS } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+
+const schema = z.object({
+  name: z.string().trim().min(1, "Введите имя"),
+  limit_gb: z.number({ error: "Введите число" }).min(0, "Не меньше 0"),
+  expire_days: z.number({ error: "Введите число" }).int("Целое число").min(0, "Не меньше 0").max(3650, "Не больше 3650"),
+  device_limit: z.number({ error: "Введите число" }).int("Целое число").min(0, "Не меньше 0"),
+});
+
+type Values = z.infer<typeof schema>;
+
+const defaults: Values = { name: "", limit_gb: 0, expire_days: 0, device_limit: 0 };
+
+function statusLabel(u: ClientUser): string {
+  if (!u.enabled) return "выключен";
+  if (!u.active) return "неактивен (лимит или срок)";
+  return "активен";
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type Props = {
+  tick: number;
+  onChanged: () => void;
+};
+
+export function UsersCard({ tick, onChanged }: Props) {
+  const [list, setList] = useState<ClientUser[]>([]);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [links, setLinks] = useState<UserLinksView | null>(null);
+  const [linksError, setLinksError] = useState("");
+  const [subAddress, setSubAddress] = useState("");
+  const [subBusy, setSubBusy] = useState(false);
+  const [subNotice, setSubNotice] = useState("");
+  const [copied, setCopied] = useState("");
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [groupChoice, setGroupChoice] = useState("none");
+  const [newGroup, setNewGroup] = useState("");
+
+  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults });
+
+  useEffect(() => {
+    api
+      .users()
+      .then(({ users }) => {
+        setList(users);
+        setError("");
+      })
+      .catch((err) => setError(errorMessage(err)));
+    api
+      .subscriptionSettings()
+      .then((s) => setSubAddress(s.server_address))
+      .catch(() => {});
+    api
+      .groups()
+      .then(({ groups: gs }) => setGroups(gs))
+      .catch(() => {});
+  }, [tick]);
+
+  const addGroup = async () => {
+    setError("");
+    if (!newGroup.trim()) return;
+    try {
+      await api.createGroup(newGroup.trim());
+      setNewGroup("");
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const removeGroup = async (g: Group) => {
+    if (!window.confirm(`Удалить группу «${g.name}»? Пользователи останутся без группы.`)) return;
+    setError("");
+    try {
+      await api.deleteGroup(g.id);
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const groupName = (id: number | null) => (id ? groups.find((g) => g.id === id)?.name ?? `#${id}` : "—");
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setError("");
+    setSubmitting(true);
+    try {
+      const payload: ClientUserInput = {
+        name: values.name,
+        traffic_limit: Math.round(values.limit_gb * 1024 ** 3),
+        device_limit: values.device_limit,
+      };
+      if (values.expire_days > 0) {
+        payload.expire_at = new Date(Date.now() + values.expire_days * 86400 * 1000).toISOString();
+      }
+      if (groupChoice !== "none") payload.group_id = Number(groupChoice);
+      await api.createUser(payload);
+      form.reset(defaults);
+      setGroupChoice("none");
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  });
+
+  const toggle = async (u: ClientUser) => {
+    setError("");
+    try {
+      await api.updateUser(u.id, { enabled: !u.enabled });
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const resetTraffic = async (u: ClientUser) => {
+    setError("");
+    try {
+      await api.resetUserTraffic(u.id);
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const remove = async (u: ClientUser) => {
+    if (!window.confirm(`Удалить пользователя «${u.name}»?`)) return;
+    setError("");
+    try {
+      await api.deleteUser(u.id);
+      if (links?.user_id === u.id) setLinks(null);
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const openLinks = async (u: ClientUser) => {
+    setLinksError("");
+    try {
+      setLinks(await api.userLinks(u.id));
+    } catch (err) {
+      setLinksError(errorMessage(err));
+    }
+  };
+
+  const saveSubAddress = async () => {
+    setSubBusy(true);
+    setSubNotice("");
+    setError("");
+    try {
+      const res = await api.saveSubscriptionSettings(subAddress.trim());
+      setSubAddress(res.server_address);
+      setSubNotice(
+        res.server_address
+          ? "Адрес сервера сохранён: он используется в ссылках для REALITY и Shadowsocks."
+          : "Адрес сервера очищен: для REALITY/SS будет использоваться домен панели из запроса.",
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSubBusy(false);
+    }
+  };
+
+  const doCopy = async (text: string, key: string) => {
+    if (await copyText(text)) {
+      setCopied(key);
+      window.setTimeout(() => setCopied(""), 1500);
+    }
+  };
+
+  return (
+    <Card className="md:col-span-2">
+      <CardHeader>
+        <CardTitle>Пользователи</CardTitle>
+        <CardDescription>
+          Лимит трафика и срок действия проверяются каждые 30 секунд; превысивший лимит отключается без перезапуска Xray.
+          Единая подписка <code>/sub/&lt;token&gt;</code> отдаёт конфиг под sing-box, v2rayN/URI и Mihomo/Clash.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription className="text-destructive">{error}</AlertDescription>
+          </Alert>
+        )}
+        {linksError && (
+          <Alert variant="destructive">
+            <AlertDescription className="text-destructive">{linksError}</AlertDescription>
+          </Alert>
+        )}
+
+        {list.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Пользователей пока нет.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-muted-foreground">
+                  <th className="py-2 pr-3 font-medium">Имя</th>
+                  <th className="py-2 pr-3 font-medium">Статус</th>
+                  <th className="py-2 pr-3 font-medium">Трафик</th>
+                  <th className="py-2 pr-3 font-medium">Группа</th>
+                  <th className="py-2 pr-3 font-medium">Действует до</th>
+                  <th className="py-2 font-medium"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((u) => (
+                  <tr key={u.id} className="border-b last:border-0">
+                    <td className="py-2 pr-3 font-medium">{u.name}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap">
+                      <span className={u.active ? "text-foreground" : "text-muted-foreground"}>{statusLabel(u)}</span>
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap">
+                      {formatBytes(u.traffic_used)}
+                      {u.traffic_limit > 0 ? ` / ${formatBytes(u.traffic_limit)}` : " / без лимита"}
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap">{groupName(u.group_id)}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap">{u.expire_at ? formatDate(u.expire_at) : "бессрочно"}</td>
+                    <td className="py-2">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button size="sm" variant="outline" onClick={() => openLinks(u)}>
+                          Ссылки
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => resetTraffic(u)}>
+                          Сбросить трафик
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => toggle(u)}>
+                          {u.enabled ? "Выключить" : "Включить"}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => remove(u)}>
+                          Удалить
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {links && (
+          <div className="space-y-4 rounded-lg border p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-sm font-medium">Ссылки пользователя «{links.user_name}»</div>
+                <div className="text-xs text-muted-foreground">
+                  {links.active ? "Подписка активна" : "Подписка неактивна (выключен, истёк срок или превышен лимит)"}
+                </div>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setLinks(null)}>
+                Закрыть
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Ссылка подписки</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="min-w-0 flex-1 rounded-md bg-secondary p-2 text-xs break-all">{links.subscription_url}</code>
+                <Button size="sm" variant="outline" onClick={() => doCopy(links.subscription_url, "sub")}>
+                  {copied === "sub" ? "Скопировано" : "Копировать"}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Формат определяется по User-Agent (sing-box/Hiddify, Clash/Mihomo, остальные — Base64 URI). Можно задать
+                явно: <code>?format=sing-box</code>, <code>?format=clash</code> или <code>?format=v2ray</code>.
+              </p>
+            </div>
+
+            {links.links.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Включённых инбаундов нет — ссылок пока нет.</p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {links.links.map((l) => (
+                  <div key={l.node_id} className="flex gap-3 rounded-lg border p-3">
+                    <img src={l.qr} alt={`QR для ${l.name}`} className="size-28 shrink-0 rounded-md border" />
+                    <div className="min-w-0 flex-1 space-y-1 text-sm">
+                      <div className="font-medium break-all">{l.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {PROTOCOL_LABELS[l.protocol] ?? l.protocol} · {l.host}:{l.port}
+                      </div>
+                      <code className="block max-h-40 overflow-y-auto rounded-md bg-secondary p-1.5 text-[11px] break-all whitespace-pre-wrap">
+                        {l.uri}
+                      </code>
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" onClick={() => doCopy(l.uri, `uri-${l.node_id}`)}>
+                          {copied === `uri-${l.node_id}` ? "Скопировано" : "Копировать"}
+                        </Button>
+                        {l.mihomo && (
+                          <Button size="sm" variant="outline" onClick={() => doCopy(l.mihomo ?? "", `mihomo-${l.node_id}`)}>
+                            {copied === `mihomo-${l.node_id}` ? "Скопировано" : "Копировать Mihomo"}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="space-y-3 rounded-lg border p-4">
+          <div className="text-sm font-medium">Адрес сервера для подписок</div>
+          <p className="text-sm text-muted-foreground">
+            Публичный домен или IP этого VPS (без порта и схемы) — подставляется в ссылки REALITY и Shadowsocks. Для
+            инбаундов с доменом (WS/XHTTP+TLS) используется их домен.
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-full space-y-2 sm:w-72">
+              <Label htmlFor="sub-address">Домен или IP</Label>
+              <Input
+                id="sub-address"
+                placeholder="vpn.example.com или 203.0.113.5"
+                value={subAddress}
+                onChange={(e) => setSubAddress(e.target.value)}
+              />
+            </div>
+            <Button type="button" onClick={saveSubAddress} disabled={subBusy}>
+              {subBusy ? "Сохранение…" : "Сохранить адрес"}
+            </Button>
+          </div>
+          {subNotice && (
+            <Alert>
+              <AlertDescription className="text-foreground">{subNotice}</AlertDescription>
+            </Alert>
+          )}
+        </div>
+
+        <div className="space-y-3 rounded-lg border p-4">
+          <div className="text-sm font-medium">Группы пользователей</div>
+          <div className="flex flex-wrap gap-2">
+            {groups.length === 0 && <span className="text-sm text-muted-foreground">Групп пока нет.</span>}
+            {groups.map((g) => (
+              <span key={g.id} className="inline-flex items-center gap-2 rounded-md border px-2 py-1 text-sm">
+                {g.name} <span className="text-xs text-muted-foreground">({g.users})</span>
+                <button type="button" className="text-xs text-muted-foreground hover:text-destructive" onClick={() => removeGroup(g)}>
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-full space-y-2 sm:w-64">
+              <Label htmlFor="new-group">Новая группа</Label>
+              <Input id="new-group" placeholder="Например, Семья" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
+            </div>
+            <Button type="button" variant="outline" onClick={addGroup} disabled={!newGroup.trim()}>
+              Создать группу
+            </Button>
+          </div>
+        </div>
+
+        <form onSubmit={onSubmit} className="space-y-4 rounded-lg border p-4" noValidate>
+          <div className="text-sm font-medium">Новый пользователь</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="space-y-2">
+              <Label htmlFor="user-name">Имя</Label>
+              <Input id="user-name" placeholder="Например, Иван" {...form.register("name")} />
+              {form.formState.errors.name && (
+                <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="user-limit">Лимит трафика, ГиБ (0 — без лимита)</Label>
+              <Input id="user-limit" type="number" min={0} step="0.01" {...form.register("limit_gb", { valueAsNumber: true })} />
+              {form.formState.errors.limit_gb && (
+                <p className="text-sm text-destructive">{form.formState.errors.limit_gb.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="user-days">Срок, дней (0 — бессрочно)</Label>
+              <Input id="user-days" type="number" min={0} max={3650} {...form.register("expire_days", { valueAsNumber: true })} />
+              {form.formState.errors.expire_days && (
+                <p className="text-sm text-destructive">{form.formState.errors.expire_days.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="user-devices">Устройств/IP (0 — без лимита)</Label>
+              <Input id="user-devices" type="number" min={0} {...form.register("device_limit", { valueAsNumber: true })} />
+              {form.formState.errors.device_limit && (
+                <p className="text-sm text-destructive">{form.formState.errors.device_limit.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Группа</Label>
+              <Select value={groupChoice} onValueChange={setGroupChoice}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">— без группы —</SelectItem>
+                  {groups.map((g) => (
+                    <SelectItem key={g.id} value={String(g.id)}>
+                      {g.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Создание…" : "Создать пользователя"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

@@ -1,0 +1,96 @@
+import { useEffect, useState } from "react";
+
+import { api, errorMessage, type CheckResult } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+
+const KIND_LABELS: Record<string, string> = {
+  port: "TCP-порт",
+  tls: "TLS-сертификат",
+  "reality-sni": "REALITY SNI",
+  dns: "DNS / UDP",
+};
+
+export function ChecksCard({ tick }: { tick: number }) {
+  const [list, setList] = useState<CheckResult[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .checks()
+      .then(({ checks }) => {
+        setList(checks);
+        setError("");
+      })
+      .catch((err) => setError(errorMessage(err)));
+  }, [tick]);
+
+  const run = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      const res = await api.runChecks();
+      setList(res.checks);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="md:col-span-2">
+      <CardHeader>
+        <CardTitle>Проверки</CardTitle>
+        <CardDescription>
+          Доступность TCP-портов, валидность TLS-цепочки, доступность SNI для REALITY и DNS для TUIC/Hysteria2. История
+          последних проверок загружается при открытии панели.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription className="text-destructive">{error}</AlertDescription>
+          </Alert>
+        )}
+        <Button onClick={run} disabled={busy}>
+          {busy ? "Проверка…" : "Выполнить проверки"}
+        </Button>
+        {list.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Проверок ещё не было.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-muted-foreground">
+                  <th className="py-2 pr-3 font-medium">Время</th>
+                  <th className="py-2 pr-3 font-medium">Проверка</th>
+                  <th className="py-2 pr-3 font-medium">Цель</th>
+                  <th className="py-2 pr-3 font-medium">Статус</th>
+                  <th className="py-2 font-medium">Детали</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((c) => (
+                  <tr key={c.id} className="border-b last:border-0">
+                    <td className="py-2 pr-3 whitespace-nowrap text-muted-foreground">
+                      {new Date(c.checked_at).toLocaleString("ru-RU")}
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap">{KIND_LABELS[c.kind] ?? c.kind}</td>
+                    <td className="py-2 pr-3 font-mono text-xs break-all">{c.target}</td>
+                    <td className={"py-2 pr-3 whitespace-nowrap font-medium " + (c.ok ? "" : "text-destructive")}>
+                      {c.ok ? "OK" : "ошибка"}
+                    </td>
+                    <td className="py-2 text-xs break-all text-muted-foreground">{c.detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

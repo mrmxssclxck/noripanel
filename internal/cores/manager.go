@@ -1,0 +1,249 @@
+package cores
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+type Manager struct {
+	BinDir  string
+	Client  *http.Client
+	APIBase string
+	Token   string
+	GOOS    string
+	GOARCH  string
+}
+
+type Installed struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Path    string `json:"path"`
+}
+
+type release struct {
+	TagName string         `json:"tag_name"`
+	Draft   bool           `json:"draft"`
+	Assets  []releaseAsset `json:"assets"`
+}
+
+type releaseAsset struct {
+	Name               string `json:"name"`
+	BrowserDownloadURL string `json:"browser_download_url"`
+	Digest             string `json:"digest"`
+}
+
+func NewManager(binDir string) *Manager {
+	return &Manager{
+		BinDir:  binDir,
+		Client:  &http.Client{Timeout: 10 * time.Minute},
+		APIBase: "https://api.github.com",
+		Token:   os.Getenv("GITHUB_TOKEN"),
+		GOOS:    runtime.GOOS,
+		GOARCH:  runtime.GOARCH,
+	}
+}
+
+func (m *Manager) exeSuffix() string {
+	goos := m.GOOS
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	if goos == "windows" {
+		return ".exe"
+	}
+	return ""
+}
+
+func (m *Manager) Path(name string) string {
+	return filepath.Join(m.BinDir, name+m.exeSuffix())
+}
+
+func (m *Manager) Version(name string) string {
+	b, err := os.ReadFile(m.Path(name) + ".version")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+func (m *Manager) Installed(name string) bool {
+	_, err := os.Stat(m.Path(name))
+	return err == nil
+}
+
+// Install downloads the latest release of a core, verifies its SHA-256 digest and installs the binary.
+func (m *Manager) Install(ctx context.Context, name string) (*Installed, error) {
+	spec, ok := GetSpec(name)
+	if !ok {
+		return nil, fmt.Errorf("unknown core %q (available: %s)", name, strings.Join(ListSpecs(), ", "))
+	}
+	goos := m.GOOS
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	goarch := m.GOARCH
+	if goarch == "" {
+		goarch = runtime.GOARCH
+	}
+	rel, err := m.latestRelease(ctx, spec.Repo, spec.PreferPrerelease)
+	if err != nil {
+		return nil, fmt.Errorf("%s: fetch release: %w", name, err)
+	}
+	assetName, err := spec.AssetName(rel.TagName, goos, goarch)
+	if err != nil {
+		return nil, err
+	}
+	var asset *releaseAsset
+	for i := range rel.Assets {
+		if rel.Assets[i].Name == assetName {
+			asset = &rel.Assets[i]
+			break
+		}
+	}
+	if asset == nil {
+		return nil, fmt.Errorf("%s: asset %q not found in release %s", name, assetName, rel.TagName)
+	}
+	if !strings.HasPrefix(asset.Digest, "sha256:") {
+		return nil, fmt.Errorf("%s: release asset %q has no sha256 digest", name, assetName)
+	}
+	want := strings.TrimPrefix(asset.Digest, "sha256:")
+
+	tmpDir, err := os.MkdirTemp("", "nori-core-*")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmpDir)
+	archivePath := filepath.Join(tmpDir, "archive")
+	got, err := m.download(ctx, asset.BrowserDownloadURL, archivePath)
+	if err != nil {
+		return nil, fmt.Errorf("%s: download: %w", name, err)
+	}
+	if !strings.EqualFold(got, want) {
+		return nil, fmt.Errorf("%s: sha256 mismatch: got %s, want %s", name, got, want)
+	}
+	if err := os.MkdirAll(m.BinDir, 0o755); err != nil {
+		return nil, err
+	}
+	dst := m.Path(name)
+	tmpBin, err := os.CreateTemp(m.BinDir, ".install-*")
+	if err != nil {
+		return nil, err
+	}
+	tmpBinPath := tmpBin.Name()
+	tmpBin.Close()
+	defer os.Remove(tmpBinPath)
+	if err := extractBinary(archivePath, spec, tmpBinPath); err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	if err := os.Chmod(tmpBinPath, 0o755); err != nil {
+		return nil, err
+	}
+	if err := os.Rename(tmpBinPath, dst); err != nil {
+		return nil, err
+	}
+	// Xray archives also ship GeoIP/GeoSite databases; install them next to the binary for XRAY_LOCATION_ASSET.
+	if name == "xray" {
+		for _, dataName := range []string{"geoip.dat", "geosite.dat"} {
+			_ = extractZipFile(archivePath, dataName, filepath.Join(m.BinDir, dataName))
+		}
+	}
+	if err := os.WriteFile(dst+".version", []byte(rel.TagName+"\n"), 0o644); err != nil {
+		return nil, err
+	}
+	return &Installed{Name: name, Version: rel.TagName, Path: dst}, nil
+}
+
+func (m *Manager) latestRelease(ctx context.Context, repo string, includePrerelease bool) (*release, error) {
+	base := strings.TrimRight(m.APIBase, "/")
+	url := base + "/repos/" + repo + "/releases/latest"
+	if includePrerelease {
+		// GitHub returns releases (including prereleases) newest first; skip drafts.
+		url = base + "/repos/" + repo + "/releases?per_page=30"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	req.Header.Set("User-Agent", "NoriPanel")
+	if m.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+m.Token)
+	}
+	resp, err := m.httpClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return nil, fmt.Errorf("github api: %s: %s", resp.Status, strings.TrimSpace(string(body)))
+	}
+	if includePrerelease {
+		var list []release
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&list); err != nil {
+			return nil, err
+		}
+		for i := range list {
+			if !list[i].Draft && list[i].TagName != "" {
+				return &list[i], nil
+			}
+		}
+		return nil, errors.New("github api: no published releases found")
+	}
+	var rel release
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&rel); err != nil {
+		return nil, err
+	}
+	if rel.TagName == "" {
+		return nil, errors.New("github api: release has no tag")
+	}
+	return &rel, nil
+}
+
+func (m *Manager) download(ctx context.Context, url, dst string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "NoriPanel")
+	if m.Token != "" && strings.Contains(url, "github") {
+		req.Header.Set("Authorization", "Bearer "+m.Token)
+	}
+	resp, err := m.httpClient().Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("download: %s", resp.Status)
+	}
+	f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(io.MultiWriter(f, h), resp.Body); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func (m *Manager) httpClient() *http.Client {
+	if m.Client != nil {
+		return m.Client
+	}
+	return http.DefaultClient
+}

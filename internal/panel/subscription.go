@@ -1,0 +1,322 @@
+package panel
+
+import (
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"net"
+	"strings"
+	"time"
+
+	"nori/internal/awg"
+	"nori/internal/mita"
+	"nori/internal/models"
+	"nori/internal/mtg"
+	"nori/internal/singbox"
+	"nori/internal/sub"
+	"nori/internal/xray"
+)
+
+const SettingServerAddress = "server_address"
+
+var (
+	ErrSubNotFound = errors.New("subscription not found")
+	ErrSubInactive = errors.New("subscription is not active")
+)
+
+type SubscriptionSettings struct {
+	ServerAddress string `json:"server_address"`
+}
+
+func validateServerAddress(addr string) error {
+	if addr == "" {
+		return nil
+	}
+	if strings.ContainsAny(addr, " \t\r\n/\\") || strings.Contains(addr, "://") {
+		return errors.New("укажите только домен или IP без схемы и пути")
+	}
+	if strings.Contains(addr, ":") && net.ParseIP(addr) == nil {
+		return errors.New("укажите домен или IP без порта")
+	}
+	return nil
+}
+
+func (s *Service) serverAddressLocked() string {
+	var v string
+	_ = s.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, SettingServerAddress).Scan(&v)
+	return strings.TrimSpace(v)
+}
+
+func (s *Service) SubscriptionSettings() SubscriptionSettings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return SubscriptionSettings{ServerAddress: s.serverAddressLocked()}
+}
+
+func (s *Service) SaveSubscriptionSettings(addr string) error {
+	addr = strings.TrimSpace(addr)
+	if err := validateServerAddress(addr); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, SettingServerAddress, addr)
+	return err
+}
+
+// subscriptionNodesLocked builds client nodes for enabled inbounds of a user.
+// Host priority: inbound TLS domain, subscription server address, request host.
+func (s *Service) subscriptionNodesLocked(u models.User, fallbackHost string) ([]sub.Node, error) {
+	inbounds, err := s.enabledInboundsLocked()
+	if err != nil {
+		return nil, err
+	}
+	serverAddr := s.serverAddressLocked()
+	var nodes []sub.Node
+	for _, ib := range inbounds {
+		// Embedded AmneziaWG inbounds are exposed as .conf/Mihomo links in UserLinks, not as subscription nodes.
+		if awg.ValidProtocol(ib.Protocol) {
+			continue
+		}
+		// MASQUE inbounds are exposed as ready-made sing-box client JSON configs in UserLinks.
+		if ib.Protocol == singbox.ProtocolMASQUE {
+			continue
+		}
+		if mita.ValidProtocol(ib.Protocol) {
+			mc, err := mita.DecodeConfig(ib.Config)
+			if err != nil {
+				continue
+			}
+			host := serverAddr
+			if host == "" {
+				host = fallbackHost
+			}
+			if host == "" {
+				continue
+			}
+			nodes = append(nodes, sub.Node{
+				ID: ib.ID, Name: ib.Name, Protocol: ib.Protocol, Host: host, Port: ib.Port, Mita: mc, User: u,
+			})
+			continue
+		}
+		if mtg.ValidProtocol(ib.Protocol) {
+			mc, err := mtg.DecodeConfig(ib.Config)
+			if err != nil {
+				continue
+			}
+			// The FakeTLS domain is only a disguise; Telegram clients connect to the server address itself.
+			host := serverAddr
+			if host == "" {
+				host = fallbackHost
+			}
+			if host == "" {
+				continue
+			}
+			nodes = append(nodes, sub.Node{
+				ID: ib.ID, Name: ib.Name, Protocol: ib.Protocol, Host: host, Port: ib.Port, MTG: mc, User: u,
+			})
+			continue
+		}
+		if singbox.ValidProtocol(ib.Protocol) {
+			sc, err := singbox.DecodeConfig(ib.Config)
+			if err != nil {
+				continue
+			}
+			host := serverAddr
+			if sc.Domain != "" {
+				host = sc.Domain
+			}
+			if host == "" {
+				host = fallbackHost
+			}
+			if host == "" {
+				continue
+			}
+			nodes = append(nodes, sub.Node{
+				ID: ib.ID, Name: ib.Name, Protocol: ib.Protocol, Host: host, Port: ib.Port, SB: sc, User: u,
+			})
+			continue
+		}
+		cfg, err := xray.DecodeInboundConfig(ib.Config)
+		if err != nil {
+			continue
+		}
+		host := serverAddr
+		if cfg.Domain != "" {
+			host = cfg.Domain
+		}
+		if host == "" {
+			host = fallbackHost
+		}
+		if host == "" {
+			continue
+		}
+		nodes = append(nodes, sub.Node{
+			ID: ib.ID, Name: ib.Name, Protocol: ib.Protocol, Host: host, Port: ib.Port, Config: cfg, User: u,
+		})
+	}
+	return nodes, nil
+}
+
+// Subscription renders the subscription payload for a user token.
+func (s *Service) Subscription(token, format, fallbackHost string) (*sub.Result, *models.User, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u, err := scanUser(s.db.QueryRow(`SELECT `+userCols+` FROM users WHERE token = ?`, strings.TrimSpace(token)))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, ErrSubNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if !xray.ActiveUser(u, time.Now()) {
+		return nil, &u, ErrSubInactive
+	}
+	nodes, err := s.subscriptionNodesLocked(u, fallbackHost)
+	if err != nil {
+		return nil, nil, err
+	}
+	res, err := sub.Render(format, nodes)
+	if err != nil {
+		return nil, nil, err
+	}
+	return res, &u, nil
+}
+
+type UserLinkView struct {
+	NodeID   int64  `json:"node_id"`
+	Name     string `json:"name"`
+	Protocol string `json:"protocol"`
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	URI      string `json:"uri"`
+	QR       string `json:"qr"`
+	Mihomo   string `json:"mihomo,omitempty"`
+}
+
+type UserLinksView struct {
+	UserID           int64          `json:"user_id"`
+	UserName         string         `json:"user_name"`
+	Active           bool           `json:"active"`
+	SubscriptionPath string         `json:"subscription_path"`
+	SubscriptionURL  string         `json:"subscription_url"`
+	Links            []UserLinkView `json:"links"`
+}
+
+// UserLinks returns share URIs, QR codes and the subscription URL for a user.
+func (s *Service) UserLinks(id int64, fallbackHost, origin string) (*UserLinksView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u, err := s.loadUserLocked(id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	nodes, err := s.subscriptionNodesLocked(*u, fallbackHost)
+	if err != nil {
+		return nil, err
+	}
+	links, err := sub.Links(nodes)
+	if err != nil {
+		return nil, err
+	}
+	view := &UserLinksView{
+		UserID: u.ID, UserName: u.Name, Active: xray.ActiveUser(*u, time.Now()),
+		SubscriptionPath: "/sub/" + u.Token,
+		Links:            make([]UserLinkView, 0, len(links)),
+	}
+	if origin != "" {
+		view.SubscriptionURL = strings.TrimRight(origin, "/") + view.SubscriptionPath
+	}
+	for _, l := range links {
+		qr, err := sub.QRDataURL(l.URI)
+		if err != nil {
+			return nil, err
+		}
+		view.Links = append(view.Links, UserLinkView{
+			NodeID: l.NodeID, Name: l.Name, Protocol: l.Protocol, Host: l.Host, Port: l.Port, URI: l.URI, QR: qr,
+		})
+	}
+	// Embedded AmneziaWG inbounds are exposed as .conf files (+ QR and a Mihomo wireguard snippet).
+	inbounds, err := s.enabledInboundsLocked()
+	if err != nil {
+		return nil, err
+	}
+	serverAddr := s.serverAddressLocked()
+	secret, secretErr := base64.StdEncoding.DecodeString(u.SSKey)
+	for _, ib := range inbounds {
+		if !awg.ValidProtocol(ib.Protocol) || secretErr != nil || len(secret) < 32 {
+			continue
+		}
+		cfg, err := awg.DecodeConfig(ib.Config)
+		if err != nil {
+			continue
+		}
+		host := serverAddr
+		if host == "" {
+			host = fallbackHost
+		}
+		if host == "" {
+			continue
+		}
+		clientIP, err := awg.ClientIP(cfg.Address, u.ID)
+		if err != nil {
+			continue
+		}
+		priv, _, psk, err := awg.DerivePeerKeys(secret[:32], ib.ID, u.ID)
+		if err != nil {
+			continue
+		}
+		conf, err := awg.ClientConfig(cfg, host, ib.Port, clientIP, priv, psk)
+		if err != nil {
+			continue
+		}
+		mihomo, err := awg.MihomoYAML(ib.Name, host, ib.Port, cfg, clientIP, priv, psk)
+		if err != nil {
+			continue
+		}
+		qr, err := sub.QRDataURL(conf)
+		if err != nil {
+			return nil, err
+		}
+		view.Links = append(view.Links, UserLinkView{
+			NodeID: ib.ID, Name: ib.Name, Protocol: ib.Protocol, Host: host, Port: ib.Port,
+			URI: conf, QR: qr, Mihomo: mihomo,
+		})
+	}
+	// MASQUE client JSON configs (sing-box 1.15+ endpoint masque-client).
+	for _, ib := range inbounds {
+		if ib.Protocol != singbox.ProtocolMASQUE {
+			continue
+		}
+		sc, err := singbox.DecodeConfig(ib.Config)
+		if err != nil {
+			continue
+		}
+		host := sc.Domain
+		if host == "" {
+			host = serverAddr
+		}
+		if host == "" {
+			host = fallbackHost
+		}
+		if host == "" || u.Password == "" {
+			continue
+		}
+		clientJSON, err := singbox.ClientConfig(sc, host, ib.Port, singbox.Email(*u), u.Password)
+		if err != nil {
+			continue
+		}
+		qr, err := sub.QRDataURL(string(clientJSON))
+		if err != nil {
+			return nil, err
+		}
+		view.Links = append(view.Links, UserLinkView{
+			NodeID: ib.ID, Name: ib.Name, Protocol: ib.Protocol, Host: host, Port: ib.Port,
+			URI: string(clientJSON), QR: qr,
+		})
+	}
+	return view, nil
+}
