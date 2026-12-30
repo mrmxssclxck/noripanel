@@ -490,10 +490,12 @@ export function UsersCard({ tick, onChanged }: Props) {
             <img
               src={zoomedQr.src}
               alt={zoomedQr.alt}
-              className="h-auto max-h-[80vh] w-[min(84vw,440px)] rounded-xl bg-white p-3"
+              className="h-auto max-h-[78vh] w-auto max-w-[min(90vw,720px)] rounded-xl bg-white [image-rendering:pixelated]"
             />
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Нажмите вне окна или Esc, чтобы закрыть</span>
+              <span className="text-xs text-muted-foreground">
+                Для AmneziaWG / AmneziaVPN сканируйте QR узла AmneziaWG. Нажмите вне окна или Esc, чтобы закрыть
+              </span>
               <Button size="sm" variant="outline" onClick={() => setZoomedQr(null)}>
                 Закрыть
               </Button>

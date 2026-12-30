@@ -1,8 +1,10 @@
 package sub
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"image/png"
 	"net/url"
 	"strings"
 	"testing"
@@ -318,6 +320,38 @@ func TestRenderErrorsAndHelpers(t *testing.T) {
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(qr, "data:image/png;base64,"))
 	if err != nil || len(raw) < 8 || string(raw[:4]) != "\x89PNG" {
 		t.Errorf("qr is not a PNG: err=%v", err)
+	}
+	if img, err := png.Decode(bytes.NewReader(raw)); err != nil {
+		t.Errorf("decode qr png: %v", err)
+	} else if img.Bounds().Dx() < 320 || img.Bounds().Dy() < 320 {
+		t.Errorf("qr image too small: %v", img.Bounds())
+	}
+	dense, err := QRDataURL(strings.Repeat("[Interface]\nPrivateKey = abc\n", 25))
+	if err != nil {
+		t.Fatalf("dense QRDataURL: %v", err)
+	}
+	denseRaw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(dense, "data:image/png;base64,"))
+	if err != nil {
+		t.Fatalf("dense qr base64: %v", err)
+	}
+	img, err := png.Decode(bytes.NewReader(denseRaw))
+	if err != nil {
+		t.Fatalf("dense qr png: %v", err)
+	}
+	b := img.Bounds()
+	quiet := 0
+	for x := 0; x < b.Dx(); x++ {
+		r, g, bl, _ := img.At(x, b.Dy()/2).RGBA()
+		if r == 0 && g == 0 && bl == 0 {
+			quiet = x
+			break
+		}
+	}
+	if quiet < 16 {
+		t.Errorf("dense QR quiet zone = %d px, want at least 4 modules (>=16px)", quiet)
+	}
+	if b.Dx() > 900 {
+		t.Errorf("dense QR too large: %d px", b.Dx())
 	}
 
 	exp := models.User{TrafficUsed: 123, TrafficLimit: 456}
