@@ -6,3 +6,10 @@ web/.vite/
 *.log
 *.tmp
 .env
+*.db
+*.db-wal
+*.db-shm
+*.pem
+*.key
+*.sock
+github-token
