@@ -330,10 +330,10 @@ export function InboundsCard({ tick, onChanged }: Props) {
                 />
               </div>
             )}
-            {(protocol === "vless-ws-tls" || protocol === "vless-xhttp-tls") && (
+            {TLS_PROTOCOLS.includes(protocol) && (
               <div className="space-y-2">
-                <Label htmlFor="ib-domain">Домен</Label>
-                <Input id="ib-domain" placeholder="example.com" {...form.register("domain")} />
+                <Label htmlFor="ib-domain">Домен (с сертификатом)</Label>
+                <Input id="ib-domain" placeholder="mrmxssclxck.mooo.com" {...form.register("domain")} />
                 {domainErr && <p className="text-sm text-destructive">{domainErr}</p>}
               </div>
             )}
