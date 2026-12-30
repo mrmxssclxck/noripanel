@@ -6,7 +6,6 @@ import { z } from "zod";
 import {
   api,
   errorMessage,
-  type CascadeSettings,
   type ClientUser,
   type ClientUserInput,
   type Group,
@@ -60,10 +59,6 @@ export function UsersCard({ tick, onChanged }: Props) {
   const [subAddress, setSubAddress] = useState("");
   const [subBusy, setSubBusy] = useState(false);
   const [subNotice, setSubNotice] = useState("");
-  const [cascade, setCascade] = useState<CascadeSettings | null>(null);
-  const [cascadeHost, setCascadeHost] = useState("");
-  const [cascadeBusy, setCascadeBusy] = useState(false);
-  const [cascadeNotice, setCascadeNotice] = useState("");
   const [copied, setCopied] = useState("");
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupChoice, setGroupChoice] = useState("none");
@@ -82,13 +77,6 @@ export function UsersCard({ tick, onChanged }: Props) {
     api
       .subscriptionSettings()
       .then((s) => setSubAddress(s.server_address))
-      .catch(() => {});
-    api
-      .cascadeSettings()
-      .then((c) => {
-        setCascade(c);
-        setCascadeHost(c.entry_host);
-      })
       .catch(() => {});
     api
       .groups()
@@ -202,37 +190,6 @@ export function UsersCard({ tick, onChanged }: Props) {
       setError(errorMessage(err));
     } finally {
       setSubBusy(false);
-    }
-  };
-
-  const saveCascade = async () => {
-    setCascadeBusy(true);
-    setCascadeNotice("");
-    setError("");
-    const parsed = z
-      .string()
-      .trim()
-      .regex(/^[^\s/\\]+$|^$/u, "Укажите домен или IP без схемы и пути")
-      .safeParse(cascadeHost);
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Некорректный адрес входного узла");
-      setCascadeBusy(false);
-      return;
-    }
-    try {
-      const res = await api.saveCascadeSettings(parsed.data);
-      setCascade(res);
-      setCascadeHost(res.entry_host);
-      setCascadeNotice(
-        res.entry_host
-          ? "Входной узел сохранён: ссылки подписки теперь указывают на него, трафик пойдёт через него на этот сервер."
-          : "Входной узел отключён: ссылки снова указывают на этот сервер.",
-      );
-      onChanged();
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setCascadeBusy(false);
     }
   };
 
@@ -412,62 +369,6 @@ export function UsersCard({ tick, onChanged }: Props) {
             <Alert>
               <AlertDescription className="text-foreground">{subNotice}</AlertDescription>
             </Alert>
-          )}
-        </div>
-
-        <div className="space-y-3 rounded-lg border p-4">
-          <div className="text-sm font-medium">Каскад: входной узел (RU) → этот сервер</div>
-          <p className="text-sm text-muted-foreground">
-            Если указан публичный IP/домен входного VPS, все ссылки подписки будут подставлять его вместо адреса этого
-            сервера. На входном VPS панель не нужна: запустите там прозрачный TCP+UDP ретранслятор на те же порты.
-          </p>
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="w-full space-y-2 sm:w-72">
-              <Label htmlFor="cascade-host">IP или домен входного узла (пусто — выключено)</Label>
-              <Input
-                id="cascade-host"
-                placeholder="203.0.113.10"
-                value={cascadeHost}
-                onChange={(e) => setCascadeHost(e.target.value)}
-              />
-            </div>
-            <Button type="button" onClick={saveCascade} disabled={cascadeBusy}>
-              {cascadeBusy ? "Сохранение…" : "Сохранить входной узел"}
-            </Button>
-          </div>
-          {cascadeNotice && (
-            <Alert>
-              <AlertDescription className="text-foreground">{cascadeNotice}</AlertDescription>
-            </Alert>
-          )}
-          {cascade && cascade.ports.length > 0 && (
-            <div className="space-y-2">
-              <div className="text-xs text-muted-foreground">
-                Порты инбаундов: {cascade.ports.join(", ")}. Цель ретранслятора:{" "}
-                <code>{cascade.target_host || "укажите «Адрес сервера для подписок»"}</code>
-              </div>
-              {cascade.relay_cmd && (
-                <div className="space-y-2">
-                  <div className="text-xs text-muted-foreground">Команда для запуска на входном VPS (под root):</div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <code className="min-w-0 flex-1 rounded-md bg-secondary p-2 text-xs break-all">
-                      {cascade.relay_cmd}
-                    </code>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => doCopy(cascade.relay_cmd ?? "", "cascade-cmd")}
-                    >
-                      {copied === "cascade-cmd" ? "Скопировано" : "Копировать"}
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Для автозапуска создайте systemd-службу с этой командой (ExecStart=/usr/local/bin/
-                    {cascade.relay_cmd}) и откройте указанные порты TCP+UDP в файрволе входного VPS.
-                  </p>
-                </div>
-              )}
-            </div>
           )}
         </div>
 

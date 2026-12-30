@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,6 +15,8 @@ import { InboundsCard } from "@/components/inbounds-card";
 import { UsersCard } from "@/components/users-card";
 import { CertsCard } from "@/components/certs-card";
 import { SSHCascadeCard } from "@/components/ssh-card";
+import { CascadeEntryCard } from "@/components/cascade-entry-card";
+import { CdnCard } from "@/components/cdn-card";
 import { TelegramCard } from "@/components/telegram-card";
 import { SystemCard } from "@/components/system-card";
 import { ChecksCard } from "@/components/checks-card";
@@ -284,13 +287,35 @@ type DashboardProps = {
   onLogout: () => void;
 };
 
+type Section = "dashboard" | "inbounds" | "cascade" | "cdn" | "users";
+
+const NAV_ITEMS: { id: Section; label: string }[] = [
+  { id: "dashboard", label: "Дашборд" },
+  { id: "inbounds", label: "Инбаунды" },
+  { id: "cascade", label: "Каскад" },
+  { id: "cdn", label: "CDN" },
+  { id: "users", label: "Пользователи и Группы" },
+];
+
+function initialSection(): Section {
+  const hash = window.location.hash.replace(/^#/, "");
+  return NAV_ITEMS.some((item) => item.id === hash) ? (hash as Section) : "dashboard";
+}
+
 export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
   const [tick, setTick] = useState(0);
+  const [section, setSection] = useState<Section>(() => initialSection());
   const changed = () => setTick((t) => t + 1);
+
+  const selectSection = (next: Section) => {
+    setSection(next);
+    window.history.replaceState(null, "", `#${next}`);
+  };
+
   return (
     <div className="min-h-screen bg-secondary/40">
       <header className="border-b bg-background">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 md:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 md:px-8">
           <div>
             <div className="text-sm font-semibold">NoriPanel</div>
             <div className="text-xs text-muted-foreground">Администратор: {user.username}</div>
@@ -300,18 +325,87 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
           </Button>
         </div>
       </header>
-      <main className="mx-auto grid max-w-5xl grid-cols-1 gap-6 px-4 py-6 md:grid-cols-2 md:px-8">
-        <StatusCard tick={tick} />
-        <CoreCard tick={tick} onChanged={changed} />
-        <SystemCard tick={tick} />
-        <ChecksCard tick={tick} />
-        <InboundsCard tick={tick} onChanged={changed} />
-        <UsersCard tick={tick} onChanged={changed} />
-        <SSHCascadeCard tick={tick} onChanged={changed} />
-        <CertsCard tick={tick} onChanged={changed} />
-        <TelegramCard tick={tick} onChanged={changed} />
-        <SecurityCard user={user} onUserChange={onUserChange} />
-      </main>
+      <div className="mx-auto flex max-w-6xl gap-6 px-4 py-6 md:px-8">
+        <aside className="hidden w-52 shrink-0 md:block">
+          <nav className="sticky top-6 space-y-1 rounded-xl border bg-background p-2">
+            <div className="px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Навигация
+            </div>
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectSection(item.id)}
+                className={cn(
+                  "w-full rounded-md px-3 py-2 text-left text-sm font-medium transition-colors",
+                  section === item.id
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        </aside>
+
+        <main className="min-w-0 flex-1 space-y-6">
+          <div className="flex gap-2 overflow-x-auto pb-1 md:hidden">
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectSection(item.id)}
+                className={cn(
+                  "whitespace-nowrap rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
+                  section === item.id
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-muted-foreground",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {section === "dashboard" && (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <StatusCard tick={tick} />
+              <CoreCard tick={tick} onChanged={changed} />
+              <SystemCard tick={tick} />
+              <ChecksCard tick={tick} />
+              <TelegramCard tick={tick} onChanged={changed} />
+              <SecurityCard user={user} onUserChange={onUserChange} />
+            </div>
+          )}
+
+          {section === "inbounds" && (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <InboundsCard tick={tick} onChanged={changed} />
+            </div>
+          )}
+
+          {section === "cascade" && (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <CascadeEntryCard tick={tick} onChanged={changed} />
+              <SSHCascadeCard tick={tick} onChanged={changed} />
+            </div>
+          )}
+
+          {section === "cdn" && (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <CdnCard tick={tick} onChanged={changed} />
+              <CertsCard tick={tick} onChanged={changed} />
+            </div>
+          )}
+
+          {section === "users" && (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <UsersCard tick={tick} onChanged={changed} />
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
