@@ -117,8 +117,12 @@ func (s *Service) certDomainExistsLocked(domain string) bool {
 	return n > 0
 }
 
-// checkPortFreeLocked rejects a port already used by another inbound across all cores.
+// checkPortFreeLocked rejects a port already used by another inbound across all cores,
+// and ports occupied by the panel itself when panel HTTPS is enabled.
 func (s *Service) checkPortFreeLocked(port int, exceptID int64) error {
+	if domain, _, _, err := s.PanelTLS(); err == nil && domain != "" && (port == 443 || port == 80) {
+		return fmt.Errorf("порт %d занят HTTPS-панелью/HTTP-редиректом (домен %s); выберите другой порт, например 8443", port, domain)
+	}
 	all, err := s.loadInboundsLocked()
 	if err != nil {
 		return err

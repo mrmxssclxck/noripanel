@@ -621,6 +621,35 @@ func TestMieruInbound(t *testing.T) {
 	}
 }
 
+func TestPanelPortsReservedWhenHTTPSEnabled(t *testing.T) {
+	ctx := context.Background()
+	p, _ := newTestService(t)
+	installFakeXray(t, p)
+	if _, err := p.IssueCert(ctx, CertInput{Domain: "panel.example.com", SelfSigned: true}); err != nil {
+		t.Fatal(err)
+	}
+	// Before enabling panel HTTPS, port 443 is usable by inbounds.
+	ib, err := p.CreateInbound(ctx, InboundInput{Name: "r443", Protocol: xray.ProtocolVLESSReality, Port: 443})
+	if err != nil {
+		t.Fatalf("443 before panel https: %v", err)
+	}
+	if err := p.SetPanelTLS("panel.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.CreateInbound(ctx, InboundInput{Name: "r443b", Protocol: xray.ProtocolVLESSReality, Port: 443}); err == nil || !strings.Contains(err.Error(), "HTTPS-панелью") {
+		t.Errorf("443 after panel https: got %v, want reserved-port error", err)
+	}
+	if _, err := p.CreateInbound(ctx, InboundInput{Name: "r80", Protocol: xray.ProtocolVLESSReality, Port: 80}); err == nil || !strings.Contains(err.Error(), "HTTPS-панелью") {
+		t.Errorf("80 after panel https: got %v, want reserved-port error", err)
+	}
+	if _, err := p.CreateInbound(ctx, InboundInput{Name: "xhttp", Protocol: xray.ProtocolVLESSXHTTPReality, Port: 2053}); err != nil {
+		t.Errorf("2053 must be allowed: %v", err)
+	}
+	if err := p.DeleteInbound(ctx, ib.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func readInboundConfig(t *testing.T, p *Service, id int64) string {
 	t.Helper()
 	p.mu.Lock()

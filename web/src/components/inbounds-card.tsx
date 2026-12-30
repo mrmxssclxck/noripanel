@@ -57,7 +57,7 @@ type Values = z.infer<typeof schema>;
 const defaults: Values = {
   name: "",
   protocol: "vless-reality",
-  port: 443,
+  port: 8443,
   sni: "",
   dest: "",
   path: "",
@@ -174,8 +174,8 @@ export function InboundsCard({ tick, onChanged }: Props) {
     setSubmitting(true);
     try {
       const set: InboundInput[] = [
-        { name: "Reality", protocol: "vless-reality", port: 443 },
-        { name: "XHTTP Reality", protocol: "vless-xhttp-reality", port: 8443 },
+        { name: "Reality", protocol: "vless-reality", port: 8443 },
+        { name: "XHTTP Reality", protocol: "vless-xhttp-reality", port: 2053 },
         { name: "Shadowsocks 2022", protocol: "shadowsocks-2022", port: 8388 },
       ];
       for (const item of set) {
