@@ -289,12 +289,42 @@ type DashboardProps = {
 
 type Section = "dashboard" | "inbounds" | "cascade" | "cdn" | "users";
 
-const NAV_ITEMS: { id: Section; label: string }[] = [
-  { id: "dashboard", label: "Дашборд" },
-  { id: "inbounds", label: "Инбаунды" },
-  { id: "cascade", label: "Каскад" },
-  { id: "cdn", label: "CDN" },
-  { id: "users", label: "Пользователи и Группы" },
+const NAV_ITEMS: { id: Section; label: string; hint: string; title: string; description: string }[] = [
+  {
+    id: "dashboard",
+    label: "Дашборд",
+    hint: "Обзор узла",
+    title: "Дашборд",
+    description: "Состояние сервера, ядер, проверок и безопасности в реальном времени.",
+  },
+  {
+    id: "inbounds",
+    label: "Инбаунды",
+    hint: "Протоколы",
+    title: "Инбаунды",
+    description: "Протоколы Xray, sing-box, mita и mtg, маршрутизация и блокировки.",
+  },
+  {
+    id: "cascade",
+    label: "Каскад",
+    hint: "RU → SSH → VPS",
+    title: "Каскад",
+    description: "Входной узел в RU и SSH-туннель до этого сервера, плюс SSH-каскад.",
+  },
+  {
+    id: "cdn",
+    label: "CDN",
+    hint: "XHTTP + TLS",
+    title: "CDN",
+    description: "VLESS + XHTTP + TLS за Cloudflare и управление TLS-сертификатами.",
+  },
+  {
+    id: "users",
+    label: "Пользователи и Группы",
+    hint: "Доступы и подписки",
+    title: "Пользователи и Группы",
+    description: "Пользователи, лимиты, ссылки, QR-коды подписок и группы.",
+  },
 ];
 
 function initialSection(): Section {
@@ -306,6 +336,7 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
   const [tick, setTick] = useState(0);
   const [section, setSection] = useState<Section>(() => initialSection());
   const changed = () => setTick((t) => t + 1);
+  const current = NAV_ITEMS.find((item) => item.id === section) ?? NAV_ITEMS[0];
 
   const selectSection = (next: Section) => {
     setSection(next);
@@ -313,97 +344,131 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
   };
 
   return (
-    <div className="min-h-screen bg-secondary/40">
-      <header className="border-b bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 md:px-8">
-          <div>
-            <div className="text-sm font-semibold">NoriPanel</div>
-            <div className="text-xs text-muted-foreground">Администратор: {user.username}</div>
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-background/70 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 md:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary via-primary to-[oklch(0.7_0.16_220)] text-sm font-bold text-primary-foreground shadow-[0_10px_30px_-12px_var(--primary)]">
+              N
+            </div>
+            <div>
+              <div className="text-sm font-semibold tracking-tight">NoriPanel</div>
+              <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Proxy control</div>
+            </div>
           </div>
-          <Button variant="outline" size="sm" onClick={onLogout}>
-            Выйти
-          </Button>
+          <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-muted-foreground sm:flex">
+              <span className="size-1.5 rounded-full bg-primary shadow-[0_0_10px_var(--primary)]" />
+              {user.username}
+            </div>
+            <Button variant="outline" size="sm" onClick={onLogout}>
+              Выйти
+            </Button>
+          </div>
         </div>
       </header>
-      <div className="mx-auto flex max-w-6xl gap-6 px-4 py-6 md:px-8">
-        <aside className="hidden w-52 shrink-0 md:block">
-          <nav className="sticky top-6 space-y-1 rounded-xl border bg-background p-2">
-            <div className="px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+
+      <div className="mx-auto flex max-w-7xl gap-6 px-4 py-6 md:px-8">
+        <aside className="hidden w-60 shrink-0 md:block">
+          <nav className="sticky top-24 space-y-1 rounded-2xl border border-white/[0.07] bg-card/55 p-2 backdrop-blur-xl">
+            <div className="px-2.5 pt-1.5 pb-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
               Навигация
             </div>
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => selectSection(item.id)}
-                className={cn(
-                  "w-full rounded-md px-3 py-2 text-left text-sm font-medium transition-colors",
-                  section === item.id
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => selectSection(item.id)}
+                  className={cn(
+                    "group flex w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2.5 text-left transition-all duration-200",
+                    active
+                      ? "bg-primary text-primary-foreground shadow-[0_12px_30px_-14px_var(--primary)]"
+                      : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
+                  )}
+                >
+                  <span className="text-sm font-medium">{item.label}</span>
+                  <span
+                    className={cn(
+                      "text-[11px]",
+                      active ? "text-primary-foreground/70" : "text-muted-foreground/70",
+                    )}
+                  >
+                    {item.hint}
+                  </span>
+                </button>
+              );
+            })}
           </nav>
         </aside>
 
         <main className="min-w-0 flex-1 space-y-6">
           <div className="flex gap-2 overflow-x-auto pb-1 md:hidden">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => selectSection(item.id)}
-                className={cn(
-                  "whitespace-nowrap rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
-                  section === item.id
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-background text-muted-foreground",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => selectSection(item.id)}
+                  className={cn(
+                    "whitespace-nowrap rounded-xl border px-3.5 py-2 text-sm font-medium transition-all duration-200",
+                    active
+                      ? "border-primary bg-primary text-primary-foreground shadow-[0_10px_24px_-14px_var(--primary)]"
+                      : "border-white/10 bg-card/60 text-muted-foreground backdrop-blur",
+                  )}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
 
-          {section === "dashboard" && (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <StatusCard tick={tick} />
-              <CoreCard tick={tick} onChanged={changed} />
-              <SystemCard tick={tick} />
-              <ChecksCard tick={tick} />
-              <TelegramCard tick={tick} onChanged={changed} />
-              <SecurityCard user={user} onUserChange={onUserChange} />
-            </div>
-          )}
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-medium uppercase tracking-[0.2em] text-primary/80">NoriPanel workspace</div>
+            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{current.title}</h1>
+            <p className="max-w-2xl text-sm text-muted-foreground">{current.description}</p>
+          </div>
 
-          {section === "inbounds" && (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <InboundsCard tick={tick} onChanged={changed} />
-            </div>
-          )}
+          <div key={section} className="page-enter">
+            {section === "dashboard" && (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <StatusCard tick={tick} />
+                <CoreCard tick={tick} onChanged={changed} />
+                <SystemCard tick={tick} />
+                <ChecksCard tick={tick} />
+                <TelegramCard tick={tick} onChanged={changed} />
+                <SecurityCard user={user} onUserChange={onUserChange} />
+              </div>
+            )}
 
-          {section === "cascade" && (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <CascadeEntryCard tick={tick} onChanged={changed} />
-              <SSHCascadeCard tick={tick} onChanged={changed} />
-            </div>
-          )}
+            {section === "inbounds" && (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <InboundsCard tick={tick} onChanged={changed} />
+              </div>
+            )}
 
-          {section === "cdn" && (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <CdnCard tick={tick} onChanged={changed} />
-              <CertsCard tick={tick} onChanged={changed} />
-            </div>
-          )}
+            {section === "cascade" && (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <CascadeEntryCard tick={tick} onChanged={changed} />
+                <SSHCascadeCard tick={tick} onChanged={changed} />
+              </div>
+            )}
 
-          {section === "users" && (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <UsersCard tick={tick} onChanged={changed} />
-            </div>
-          )}
+            {section === "cdn" && (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <CdnCard tick={tick} onChanged={changed} />
+                <CertsCard tick={tick} onChanged={changed} />
+              </div>
+            )}
+
+            {section === "users" && (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <UsersCard tick={tick} onChanged={changed} />
+              </div>
+            )}
+          </div>
         </main>
       </div>
     </div>

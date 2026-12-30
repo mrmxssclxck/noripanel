@@ -16,38 +16,93 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
+  color-scheme: dark;
+  --radius: 1rem;
+
+  --background: oklch(0.135 0.014 268);
+  --foreground: oklch(0.96 0.006 260);
+  --card: oklch(0.175 0.016 268);
+  --card-foreground: oklch(0.96 0.006 260);
+  --primary: oklch(0.82 0.15 178);
+  --primary-foreground: oklch(0.16 0.03 250);
+  --secondary: oklch(0.225 0.02 268);
+  --secondary-foreground: oklch(0.93 0.008 260);
+  --muted: oklch(0.21 0.018 268);
+  --muted-foreground: oklch(0.68 0.02 262);
+  --destructive: oklch(0.68 0.2 24);
+  --destructive-foreground: oklch(0.98 0.01 0);
+  --border: oklch(0.3 0.022 268);
+  --input: oklch(0.3 0.022 268);
+  --ring: oklch(0.78 0.15 185);
 }
 
 @layer base {
   * {
     border-color: var(--border);
   }
-  body {
+  html {
     background-color: var(--background);
+  }
+  body {
+    min-height: 100vh;
+    background-color: var(--background);
+    background-image:
+      radial-gradient(1100px 620px at 8% -12%, oklch(0.55 0.16 185 / 0.22), transparent 62%),
+      radial-gradient(900px 560px at 100% 0%, oklch(0.5 0.18 292 / 0.18), transparent 60%),
+      radial-gradient(900px 700px at 50% 115%, oklch(0.45 0.14 200 / 0.12), transparent 65%);
+    background-attachment: fixed;
     color: var(--foreground);
-    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 35%, transparent);
+    color: var(--foreground);
+  }
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--foreground) 16%, transparent);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 26%, transparent);
+  }
+}
+
+@keyframes nori-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: nori-fade-up 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
   }
 }

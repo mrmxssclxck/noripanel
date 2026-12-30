@@ -41,7 +41,10 @@ export default function App() {
 
   if (phase.kind === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Загрузка…</div>
+      <div className="flex min-h-screen items-center justify-center gap-3 text-sm text-muted-foreground">
+        <span className="size-2 animate-pulse rounded-full bg-primary shadow-[0_0_12px_var(--primary)]" />
+        Загрузка…
+      </div>
     );
   }
 
@@ -72,15 +75,25 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary/40 p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">NoriPanel</CardTitle>
-          <CardDescription className="text-base font-medium text-foreground">{title}</CardDescription>
-          <CardDescription>{description}</CardDescription>
-        </CardHeader>
-        <CardContent>{content}</CardContent>
-      </Card>
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="page-enter w-full max-w-md space-y-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary via-primary to-[oklch(0.7_0.16_220)] text-lg font-bold text-primary-foreground shadow-[0_16px_40px_-16px_var(--primary)]">
+            N
+          </div>
+          <div>
+            <div className="text-xl font-semibold tracking-tight">NoriPanel</div>
+            <div className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground">Proxy control</div>
+          </div>
+        </div>
+        <Card className="w-full border-white/10 bg-card/65 backdrop-blur-2xl">
+          <CardHeader className="text-center">
+            <CardTitle className="text-xl">{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </CardHeader>
+          <CardContent>{content}</CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
