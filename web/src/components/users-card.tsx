@@ -60,11 +60,21 @@ export function UsersCard({ tick, onChanged }: Props) {
   const [subBusy, setSubBusy] = useState(false);
   const [subNotice, setSubNotice] = useState("");
   const [copied, setCopied] = useState("");
+  const [zoomedQr, setZoomedQr] = useState<{ src: string; alt: string } | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupChoice, setGroupChoice] = useState("none");
   const [newGroup, setNewGroup] = useState("");
 
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults });
+
+  useEffect(() => {
+    if (!zoomedQr) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setZoomedQr(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoomedQr]);
 
   useEffect(() => {
     api
@@ -201,9 +211,10 @@ export function UsersCard({ tick, onChanged }: Props) {
   };
 
   return (
-    <Card className="md:col-span-2">
-      <CardHeader>
-        <CardTitle>Пользователи</CardTitle>
+    <>
+      <Card className="md:col-span-2">
+        <CardHeader>
+          <CardTitle>Пользователи</CardTitle>
         <CardDescription>
           Лимит трафика и срок действия проверяются каждые 30 секунд; превысивший лимит отключается без перезапуска Xray.
           Единая подписка <code>/sub/&lt;token&gt;</code> отдаёт конфиг под sing-box, v2rayN/URI и Mihomo/Clash.
@@ -290,11 +301,15 @@ export function UsersCard({ tick, onChanged }: Props) {
               <Label>Ссылка подписки</Label>
               <div className="flex flex-wrap items-center gap-4">
                 {links.subscription_qr && (
-                  <img
-                    src={links.subscription_qr}
-                    alt="QR-код ссылки подписки"
-                    className="size-36 shrink-0 rounded-md border bg-white p-1"
-                  />
+                  <button
+                    type="button"
+                    title="Нажмите, чтобы увеличить QR-код"
+                    aria-label="Увеличить QR-код ссылки подписки"
+                    onClick={() => setZoomedQr({ src: links.subscription_qr ?? "", alt: "QR-код ссылки подписки" })}
+                    className="shrink-0 cursor-zoom-in rounded-xl border border-white/10 bg-white p-1.5 shadow-sm transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                  >
+                    <img src={links.subscription_qr} alt="QR-код ссылки подписки" className="block size-36 rounded-lg" />
+                  </button>
                 )}
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -305,8 +320,9 @@ export function UsersCard({ tick, onChanged }: Props) {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     Отсканируйте QR в приложении (v2rayNG, Hiddify, NekoBox, Mihomo и т.д.) — подписка подключит все
-                    включённые протоколы в формате, который поддерживает клиент. Формат можно задать явно:{" "}
-                    <code>?format=sing-box</code>, <code>?format=clash</code> или <code>?format=v2ray</code>.
+                    включённые протоколы в формате, который поддерживает клиент. Нажмите на QR-код, чтобы увеличить его.
+                    Формат можно задать явно: <code>?format=sing-box</code>, <code>?format=clash</code> или{" "}
+                    <code>?format=v2ray</code>.
                   </p>
                 </div>
               </div>
@@ -318,7 +334,15 @@ export function UsersCard({ tick, onChanged }: Props) {
               <div className="grid gap-4 sm:grid-cols-2">
                 {links.links.map((l) => (
                   <div key={l.node_id} className="flex gap-3 rounded-lg border p-3">
-                    <img src={l.qr} alt={`QR для ${l.name}`} className="size-28 shrink-0 rounded-md border" />
+                    <button
+                      type="button"
+                      title="Нажмите, чтобы увеличить QR-код"
+                      aria-label={`Увеличить QR-код для ${l.name}`}
+                      onClick={() => setZoomedQr({ src: l.qr, alt: `QR для ${l.name}` })}
+                      className="h-fit shrink-0 cursor-zoom-in rounded-xl border border-white/10 bg-white p-1.5 shadow-sm transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                    >
+                      <img src={l.qr} alt={`QR для ${l.name}`} className="block size-32 rounded-lg" />
+                    </button>
                     <div className="min-w-0 flex-1 space-y-1 text-sm">
                       <div className="font-medium break-all">{l.name}</div>
                       <div className="text-xs text-muted-foreground">
@@ -448,7 +472,35 @@ export function UsersCard({ tick, onChanged }: Props) {
             {submitting ? "Создание…" : "Создать пользователя"}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+
+      {zoomedQr && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={zoomedQr.alt}
+          onClick={() => setZoomedQr(null)}
+        >
+          <div
+            className="flex max-h-[94vh] max-w-[94vw] flex-col items-center gap-3 rounded-2xl border border-white/10 bg-card/95 p-4 shadow-2xl backdrop-blur-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={zoomedQr.src}
+              alt={zoomedQr.alt}
+              className="h-auto max-h-[80vh] w-[min(84vw,440px)] rounded-xl bg-white p-3"
+            />
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">Нажмите вне окна или Esc, чтобы закрыть</span>
+              <Button size="sm" variant="outline" onClick={() => setZoomedQr(null)}>
+                Закрыть
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
