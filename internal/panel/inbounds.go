@@ -28,6 +28,8 @@ type InboundInput struct {
 	Congestion string `json:"congestion,omitempty"`
 	Transport  string `json:"transport,omitempty"` // mieru: both | tcp | udp
 	Address    string `json:"address,omitempty"`   // AmneziaWG server CIDR (optional; auto-assigned)
+	CDNHost    string `json:"cdn_host,omitempty"`
+	CDNPort    int    `json:"cdn_port,omitempty"`
 	xray.InboundOptions
 }
 
@@ -55,6 +57,8 @@ type InboundView struct {
 	Congestion  string    `json:"congestion,omitempty"`
 	Transport   string    `json:"transport,omitempty"`
 	Address     string    `json:"address,omitempty"`
+	CDNHost     string    `json:"cdn_host,omitempty"`
+	CDNPort     int       `json:"cdn_port,omitempty"`
 	TrafficUp   int64     `json:"traffic_up"`
 	TrafficDown int64     `json:"traffic_down"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -94,6 +98,7 @@ func ToInboundView(ib models.Inbound) InboundView {
 	}
 	cfg, _ := xray.DecodeInboundConfig(ib.Config)
 	v.Flow, v.SNI, v.Dest, v.Path, v.Domain, v.Method, v.ServiceName = cfg.Flow, cfg.SNI, cfg.Dest, cfg.Path, cfg.Domain, cfg.Method, cfg.ServiceName
+	v.CDNHost, v.CDNPort = cfg.CDNHost, cfg.CDNPort
 	return v
 }
 
@@ -248,7 +253,14 @@ func (s *Service) CreateInbound(ctx context.Context, in InboundInput) (*InboundV
 		if !s.cores.Installed("xray") {
 			return nil, ErrCoreMissing
 		}
-		cfg, err := xray.BuildInboundConfig(in.Protocol, in.InboundOptions)
+		opts := in.InboundOptions
+		if in.CDNHost != "" {
+			opts.CDNHost = in.CDNHost
+		}
+		if in.CDNPort != 0 {
+			opts.CDNPort = in.CDNPort
+		}
+		cfg, err := xray.BuildInboundConfig(in.Protocol, opts)
 		if err != nil {
 			return nil, err
 		}

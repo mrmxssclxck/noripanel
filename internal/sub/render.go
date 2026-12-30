@@ -122,17 +122,21 @@ func renderSingBox(nodes []Node) ([]byte, error) {
 			if n.User.UUID == "" {
 				return nil, fmt.Errorf("node %d: user has no uuid", n.ID)
 			}
+			tlsHost := cfg.Domain
+			if cfg.CDNHost != "" {
+				tlsHost = cfg.CDNHost
+			}
 			outbounds = append(outbounds, map[string]any{
 				"type": "vless", "tag": tag, "server": server, "server_port": n.Port, "uuid": n.User.UUID,
 				"tls": map[string]any{
 					"enabled":     true,
-					"server_name": cfg.Domain,
+					"server_name": tlsHost,
 					"utls":        map[string]any{"enabled": true, "fingerprint": "chrome"},
 				},
 				"transport": map[string]any{
 					"type":    "ws",
 					"path":    pathOr(cfg.Path, xray.DefaultWSPath),
-					"headers": map[string]any{"Host": cfg.Domain},
+					"headers": map[string]any{"Host": tlsHost},
 				},
 			})
 		case singbox.ProtocolTUICV5:
@@ -280,20 +284,28 @@ func renderClash(nodes []Node, opts RenderOptions) ([]byte, error) {
 				b.WriteString("      path: " + yamlStr(pathOr(cfg.Path, xray.DefaultXHTTPPath)) + "\n")
 				b.WriteString("      mode: " + modeOr(cfg.Mode) + "\n")
 			case xray.ProtocolVLESSXHTTPTLS:
+				tlsHost := cfg.Domain
+				if cfg.CDNHost != "" {
+					tlsHost = cfg.CDNHost
+				}
 				b.WriteString("    network: xhttp\n    tls: true\n")
-				b.WriteString("    servername: " + yamlStr(cfg.Domain) + "\n")
+				b.WriteString("    servername: " + yamlStr(tlsHost) + "\n")
 				b.WriteString("    client-fingerprint: chrome\n")
 				b.WriteString("    xhttp-opts:\n")
 				b.WriteString("      path: " + yamlStr(pathOr(cfg.Path, xray.DefaultXHTTPPath)) + "\n")
-				b.WriteString("      host: " + yamlStr(cfg.Domain) + "\n")
+				b.WriteString("      host: " + yamlStr(tlsHost) + "\n")
 				b.WriteString("      mode: " + modeOr(cfg.Mode) + "\n")
 			case xray.ProtocolVLESSWSTLS:
+				tlsHost := cfg.Domain
+				if cfg.CDNHost != "" {
+					tlsHost = cfg.CDNHost
+				}
 				b.WriteString("    network: ws\n    tls: true\n")
-				b.WriteString("    servername: " + yamlStr(cfg.Domain) + "\n")
+				b.WriteString("    servername: " + yamlStr(tlsHost) + "\n")
 				b.WriteString("    client-fingerprint: chrome\n")
 				b.WriteString("    ws-opts:\n")
 				b.WriteString("      path: " + yamlStr(pathOr(cfg.Path, xray.DefaultWSPath)) + "\n")
-				b.WriteString("      headers:\n        Host: " + yamlStr(cfg.Domain) + "\n")
+				b.WriteString("      headers:\n        Host: " + yamlStr(tlsHost) + "\n")
 			}
 		case xray.ProtocolTrojanGRPCTLS:
 			if n.User.Password == "" {
@@ -412,7 +424,11 @@ func renderXray(nodes []Node, opts RenderOptions) ([]byte, error) {
 			host = cfg.Domain
 		}
 		tag := names[i]
-		tlsSettings := map[string]any{"serverName": cfg.Domain, "fingerprint": "chrome"}
+		tlsHost := cfg.Domain
+		if cfg.CDNHost != "" {
+			tlsHost = cfg.CDNHost
+		}
+		tlsSettings := map[string]any{"serverName": tlsHost, "fingerprint": "chrome"}
 		reality := func() map[string]any {
 			return map[string]any{
 				"show": false, "serverName": cfg.SNI, "fingerprint": "chrome",
@@ -443,12 +459,12 @@ func renderXray(nodes []Node, opts RenderOptions) ([]byte, error) {
 			case xray.ProtocolVLESSXHTTPTLS:
 				stream = map[string]any{
 					"network": "xhttp", "security": "tls", "tlsSettings": tlsSettings,
-					"xhttpSettings": map[string]any{"path": pathOr(cfg.Path, xray.DefaultXHTTPPath), "host": cfg.Domain, "mode": modeOr(cfg.Mode)},
+					"xhttpSettings": map[string]any{"path": pathOr(cfg.Path, xray.DefaultXHTTPPath), "host": tlsHost, "mode": modeOr(cfg.Mode)},
 				}
 			case xray.ProtocolVLESSWSTLS:
 				stream = map[string]any{
 					"network": "ws", "security": "tls", "tlsSettings": tlsSettings,
-					"wsSettings": map[string]any{"path": pathOr(cfg.Path, xray.DefaultWSPath), "headers": map[string]any{"Host": cfg.Domain}},
+					"wsSettings": map[string]any{"path": pathOr(cfg.Path, xray.DefaultWSPath), "headers": map[string]any{"Host": tlsHost}},
 				}
 			}
 			out = map[string]any{

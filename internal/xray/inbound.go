@@ -70,6 +70,8 @@ type InboundConfig struct {
 	Password    string   `json:"password,omitempty"`
 	Mode        string   `json:"mode,omitempty"`
 	ServiceName string   `json:"service_name,omitempty"`
+	CDNHost     string   `json:"cdn_host,omitempty"` // CDN edge hostname used in client links instead of the origin domain
+	CDNPort     int      `json:"cdn_port,omitempty"` // CDN edge port (default 443)
 }
 
 // InboundOptions are the user-supplied fields for creating an inbound.
@@ -83,6 +85,8 @@ type InboundOptions struct {
 	Method      string   `json:"method,omitempty"`
 	Password    string   `json:"password,omitempty"`
 	ServiceName string   `json:"service_name,omitempty"`
+	CDNHost     string   `json:"cdn_host,omitempty"`
+	CDNPort     int      `json:"cdn_port,omitempty"`
 }
 
 func DecodeInboundConfig(raw string) (InboundConfig, error) {
@@ -175,6 +179,9 @@ func BuildInboundConfig(protocol string, opts InboundOptions) (InboundConfig, er
 		c.Domain, c.Path = domain, path
 		if protocol == ProtocolVLESSXHTTPTLS {
 			c.Mode = "auto"
+			if err := fillCDN(&c, opts); err != nil {
+				return c, err
+			}
 		}
 	case ProtocolVLESSWSTLS:
 		domain, path, err := tlsDomainPath(opts, DefaultWSPath)
@@ -182,6 +189,9 @@ func BuildInboundConfig(protocol string, opts InboundOptions) (InboundConfig, er
 			return c, err
 		}
 		c.Domain, c.Path = domain, path
+		if err := fillCDN(&c, opts); err != nil {
+			return c, err
+		}
 	case ProtocolTrojanGRPCTLS:
 		domain, _, err := tlsDomainPath(opts, "/")
 		if err != nil {
@@ -220,6 +230,27 @@ func BuildInboundConfig(protocol string, opts InboundOptions) (InboundConfig, er
 		return c, fmt.Errorf("unsupported protocol %q", protocol)
 	}
 	return c, nil
+}
+
+// fillCDN validates optional CDN edge hostname/port for VLESS CDN inbounds.
+func fillCDN(c *InboundConfig, opts InboundOptions) error {
+	host := strings.ToLower(strings.TrimSpace(opts.CDNHost))
+	if host == "" {
+		return nil
+	}
+	if strings.Contains(host, "://") || strings.ContainsAny(host, " /\\?#@") {
+		return errors.New("CDN-домен должен быть указан без схемы, пути и порта")
+	}
+	port := opts.CDNPort
+	if port == 0 {
+		port = 443
+	}
+	if port < 1 || port > 65535 {
+		return errors.New("CDN-порт должен быть от 1 до 65535")
+	}
+	c.CDNHost = host
+	c.CDNPort = port
+	return nil
 }
 
 // tlsDomainPath validates the domain and path for TLS-based TCP inbounds.

@@ -152,6 +152,15 @@ func (s *Service) subscriptionNodesLocked(u models.User, fallbackHost string) ([
 			continue
 		}
 		host := entryHost
+		port := ib.Port
+		if cfg.CDNHost != "" {
+			// CDN mode: clients connect to the CDN edge hostname/port, origin stays on VPS.
+			host = cfg.CDNHost
+			port = cfg.CDNPort
+			if port == 0 {
+				port = 443
+			}
+		}
 		if host == "" {
 			host = serverAddr
 			if cfg.Domain != "" {
@@ -165,7 +174,7 @@ func (s *Service) subscriptionNodesLocked(u models.User, fallbackHost string) ([
 			continue
 		}
 		nodes = append(nodes, sub.Node{
-			ID: ib.ID, Name: ib.Name, Protocol: ib.Protocol, Host: host, Port: ib.Port, Config: cfg, User: u,
+			ID: ib.ID, Name: ib.Name, Protocol: ib.Protocol, Host: host, Port: port, Config: cfg, User: u,
 		})
 	}
 	return nodes, nil

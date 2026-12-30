@@ -621,6 +621,60 @@ func TestMieruInbound(t *testing.T) {
 	}
 }
 
+func TestCDNInbound(t *testing.T) {
+	ctx := context.Background()
+	p, _ := newTestService(t)
+	installFakeXray(t, p)
+	if _, err := p.IssueCert(ctx, CertInput{Domain: "origin.example.com", SelfSigned: true}); err != nil {
+		t.Fatal(err)
+	}
+	ib, err := p.CreateInbound(ctx, InboundInput{
+		Name: "CDN", Protocol: xray.ProtocolVLESSWSTLS, Port: 8443,
+		InboundOptions: xray.InboundOptions{Domain: "origin.example.com", Path: "/cdn"},
+		CDNHost:        "cdn.example.com", CDNPort: 443,
+	})
+	if err != nil {
+		t.Fatalf("create cdn inbound: %v", err)
+	}
+	if ib.CDNHost != "cdn.example.com" || ib.CDNPort != 443 || ib.Domain != "origin.example.com" {
+		t.Errorf("unexpected cdn view: %+v", ib)
+	}
+	u, err := p.CreateUser(ctx, UserInput{Name: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	links, err := p.UserLinks(u.ID, "127.0.0.1", "https://panel.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links.Links) != 1 {
+		t.Fatalf("links = %+v", links.Links)
+	}
+	l := links.Links[0]
+	if l.Host != "cdn.example.com" || l.Port != 443 {
+		t.Errorf("cdn link host/port = %s:%d, want cdn.example.com:443", l.Host, l.Port)
+	}
+	if !strings.Contains(l.URI, "@cdn.example.com:443?") || !strings.Contains(l.URI, "sni=cdn.example.com") || !strings.Contains(l.URI, "host=cdn.example.com") {
+		t.Errorf("cdn URI = %q", l.URI)
+	}
+	if strings.Contains(l.URI, "origin.example.com") {
+		t.Errorf("cdn URI must not expose origin host: %q", l.URI)
+	}
+	// Origin config still uses the origin domain certificate.
+	cfg := readXrayConfig(t, p)
+	if !strings.Contains(cfg, `/etc/nori/certs`) && !strings.Contains(cfg, "origin.example.com") {
+		t.Errorf("xray config must keep origin domain:\n%s", cfg)
+	}
+	// Validation: CDN host must not contain a scheme.
+	if _, err := p.CreateInbound(ctx, InboundInput{
+		Name: "badcdn", Protocol: xray.ProtocolVLESSWSTLS, Port: 8444,
+		InboundOptions: xray.InboundOptions{Domain: "origin.example.com"},
+		CDNHost:        "https://cdn.example.com",
+	}); err == nil {
+		t.Error("CDN host with scheme must fail")
+	}
+}
+
 func TestCascadeEntryHost(t *testing.T) {
 	ctx := context.Background()
 	p, _ := newTestService(t)

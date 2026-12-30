@@ -155,18 +155,26 @@ func NodeURI(n Node) (string, error) {
 			q.Set("path", pathOr(cfg.Path, xray.DefaultXHTTPPath))
 			q.Set("mode", modeOr(cfg.Mode))
 		case xray.ProtocolVLESSXHTTPTLS:
+			tlsHost := cfg.Domain
+			if cfg.CDNHost != "" {
+				tlsHost = cfg.CDNHost
+			}
 			q.Set("security", "tls")
-			q.Set("sni", cfg.Domain)
+			q.Set("sni", tlsHost)
 			q.Set("type", "xhttp")
 			q.Set("path", pathOr(cfg.Path, xray.DefaultXHTTPPath))
 			q.Set("mode", modeOr(cfg.Mode))
-			q.Set("host", cfg.Domain)
+			q.Set("host", tlsHost)
 		case xray.ProtocolVLESSWSTLS:
+			tlsHost := cfg.Domain
+			if cfg.CDNHost != "" {
+				tlsHost = cfg.CDNHost
+			}
 			q.Set("security", "tls")
-			q.Set("sni", cfg.Domain)
+			q.Set("sni", tlsHost)
 			q.Set("type", "ws")
 			q.Set("path", pathOr(cfg.Path, xray.DefaultWSPath))
-			q.Set("host", cfg.Domain)
+			q.Set("host", tlsHost)
 		}
 		return vlessURI(n, q), nil
 

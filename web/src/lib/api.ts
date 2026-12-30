@@ -68,6 +68,8 @@ export type Inbound = {
   method?: string;
   transport?: string;
   address?: string;
+  cdn_host?: string;
+  cdn_port?: number;
   traffic_up: number;
   traffic_down: number;
   created_at: string;
@@ -90,6 +92,8 @@ export type InboundInput = {
   congestion?: string;
   transport?: string;
   address?: string;
+  cdn_host?: string;
+  cdn_port?: number;
 };
 
 export type Group = {
