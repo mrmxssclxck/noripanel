@@ -83,6 +83,57 @@ func TestRelayTCPAndUDP(t *testing.T) {
 	}
 }
 
+func TestAgentUDPOverStream(t *testing.T) {
+	udpTarget, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer udpTarget.Close()
+	udpPort := udpTarget.LocalAddr().(*net.UDPAddr).Port
+	go func() {
+		buf := make([]byte, 2048)
+		for {
+			n, addr, err := udpTarget.ReadFromUDP(buf)
+			if err != nil {
+				return
+			}
+			_, _ = udpTarget.WriteToUDP(buf[:n], addr)
+		}
+	}()
+	// Pick a free TCP port for the agent.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	agentAddr := ln.Addr().String()
+	ln.Close()
+	agent, err := StartAgent(agentAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer agent.Close()
+
+	conn, err := net.DialTimeout("tcp", agentAddr, 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
+	var hdr [2]byte
+	hdr[0] = byte(udpPort >> 8)
+	hdr[1] = byte(udpPort)
+	if _, err := conn.Write(hdr[:]); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFrame(conn, []byte("agent-udp")); err != nil {
+		t.Fatal(err)
+	}
+	pkt, err := readFrame(conn)
+	if err != nil || string(pkt) != "agent-udp" {
+		t.Fatalf("agent echo = %q, %v", pkt, err)
+	}
+}
+
 func TestRelayValidation(t *testing.T) {
 	if _, err := Start(Options{TargetHost: "", Ports: []int{443}}); err == nil {
 		t.Error("empty target must fail")

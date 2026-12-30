@@ -638,18 +638,21 @@ func TestCascadeEntryHost(t *testing.T) {
 	if err := p.SaveSubscriptionSettings("finland.example"); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.SaveCascadeSettings("http://bad"); err == nil {
+	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "http://bad", SSH: true}); err == nil {
 		t.Error("entry host with scheme must fail")
 	}
-	if err := p.SaveCascadeSettings("ru.example"); err != nil {
+	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "ru.example", SSH: true, SSHUser: "root", SSHPort: 22, SSHKey: "/root/.ssh/id_ed25519_relay"}); err != nil {
 		t.Fatal(err)
 	}
 	cs := p.CascadeSettings()
-	if cs.EntryHost != "ru.example" || cs.TargetHost != "finland.example" || len(cs.Ports) != 2 || cs.Ports[0] != 2053 || cs.Ports[1] != 8443 {
+	if cs.EntryHost != "ru.example" || cs.TargetHost != "finland.example" || len(cs.Ports) != 2 || cs.Ports[0] != 2053 || cs.Ports[1] != 8443 || !cs.SSH {
 		t.Errorf("unexpected cascade settings: %+v", cs)
 	}
-	if !strings.Contains(cs.RelayCmd, "nori relay --target finland.example --ports 2053,8443") {
+	if !strings.Contains(cs.RelayCmd, "nori relay --ssh root@finland.example --ssh-key /root/.ssh/id_ed25519_relay --ports 2053,8443") {
 		t.Errorf("relay command = %q", cs.RelayCmd)
+	}
+	if !strings.Contains(cs.SetupCmd, "ssh-keygen") || !strings.Contains(cs.SetupCmd, "ssh-copy-id") {
+		t.Errorf("setup command = %q", cs.SetupCmd)
 	}
 	u, err := p.CreateUser(ctx, UserInput{Name: "alice"})
 	if err != nil {
@@ -680,7 +683,7 @@ func TestCascadeEntryHost(t *testing.T) {
 		t.Errorf("SNI must stay unchanged with entry host:\n%s", body)
 	}
 	// Clearing entry host restores the original hosts.
-	if err := p.SaveCascadeSettings(""); err != nil {
+	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "", SSH: true, SSHUser: "root", SSHPort: 22, SSHKey: "/root/.ssh/id_ed25519_relay"}); err != nil {
 		t.Fatal(err)
 	}
 	subRes, _, _ = p.Subscription(full.Token, sub.FormatLinks, "127.0.0.1")

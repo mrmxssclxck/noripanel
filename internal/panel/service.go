@@ -17,6 +17,7 @@ import (
 	"nori/internal/config"
 	"nori/internal/cores"
 	"nori/internal/models"
+	"nori/internal/relay"
 	"nori/internal/secret"
 	"nori/internal/sshtunnel"
 	"nori/internal/xray"
@@ -43,7 +44,8 @@ type Service struct {
 	awgOwners   map[string]int64 // "inboundID|publicKey" -> panel user ID
 	awgLastStat map[string]awg.PeerStats
 	sbSampler   *sbSampler
-	clashSecret string // per-process secret for the sing-box Clash API on 127.0.0.1
+	clashSecret string       // per-process secret for the sing-box Clash API on 127.0.0.1
+	relayAgent  *relay.Agent // loopback UDP-over-SSH agent for the RU entry relay
 	sshCfg      SSHConfig
 	sshTun      *sshtunnel.Tunnel
 
@@ -92,6 +94,10 @@ func (s *Service) Close() {
 	if s.awgRT != nil {
 		s.awgRT.Close()
 	}
+	if s.relayAgent != nil {
+		_ = s.relayAgent.Close()
+		s.relayAgent = nil
+	}
 	s.mu.Unlock()
 	s.sup.StopAll()
 }
@@ -102,6 +108,13 @@ func (s *Service) Certs() *certs.Manager         { return s.certs }
 
 // Start launches Xray (if installed) and background maintenance loops.
 func (s *Service) Start(ctx context.Context) {
+	if agent, err := relay.StartAgent(relay.DefaultAgentAddr); err != nil {
+		fmt.Fprintln(os.Stderr, "предупреждение: UDP-over-SSH relay-agent не запущен:", err)
+	} else {
+		s.mu.Lock()
+		s.relayAgent = agent
+		s.mu.Unlock()
+	}
 	go func() {
 		if _, err := os.Stat(s.cores.Path("xray")); err != nil {
 			return

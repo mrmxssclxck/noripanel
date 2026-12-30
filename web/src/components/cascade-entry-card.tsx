@@ -16,10 +16,14 @@ type Props = {
 export function CascadeEntryCard({ tick, onChanged }: Props) {
   const [cascade, setCascade] = useState<CascadeSettings | null>(null);
   const [entryHost, setEntryHost] = useState("");
+  const [useSSH, setUseSSH] = useState(true);
+  const [sshUser, setSshUser] = useState("root");
+  const [sshPort, setSshPort] = useState(22);
+  const [sshKey, setSshKey] = useState("/root/.ssh/id_ed25519_relay");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
 
   useEffect(() => {
     api
@@ -27,6 +31,10 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
       .then((c) => {
         setCascade(c);
         setEntryHost(c.entry_host);
+        setUseSSH(c.ssh);
+        setSshUser(c.ssh_user || "root");
+        setSshPort(c.ssh_port || 22);
+        setSshKey(c.ssh_key || "/root/.ssh/id_ed25519_relay");
       })
       .catch((err) => setError(errorMessage(err)));
   }, [tick]);
@@ -43,11 +51,30 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
       setError(parsed.error.issues[0]?.message ?? "Некорректный адрес входного узла");
       return;
     }
+    const portValid = Number.isInteger(sshPort) && sshPort >= 1 && sshPort <= 65535;
+    if (useSSH && !portValid) {
+      setError("Порт SSH должен быть от 1 до 65535");
+      return;
+    }
+    if (useSSH && !sshKey.trim()) {
+      setError("Укажите путь к SSH-ключу");
+      return;
+    }
     setBusy(true);
     try {
-      const res = await api.saveCascadeSettings(parsed.data);
+      const res = await api.saveCascadeSettings({
+        entry_host: parsed.data,
+        ssh: useSSH,
+        ssh_user: sshUser.trim() || "root",
+        ssh_port: sshPort || 22,
+        ssh_key: sshKey.trim() || "/root/.ssh/id_ed25519_relay",
+      });
       setCascade(res);
       setEntryHost(res.entry_host);
+      setUseSSH(res.ssh);
+      setSshUser(res.ssh_user);
+      setSshPort(res.ssh_port);
+      setSshKey(res.ssh_key);
       setNotice(
         res.entry_host
           ? "Входной узел сохранён: ссылки подписки теперь указывают на него, трафик пойдёт через него на этот сервер."
@@ -61,12 +88,12 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
     }
   };
 
-  const copy = async () => {
-    if (!cascade?.relay_cmd) return;
+  const copy = async (text: string, key: string) => {
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(cascade.relay_cmd);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      setTimeout(() => setCopied(""), 1500);
     } catch {
       // Clipboard may be unavailable on non-HTTPS origins.
     }
@@ -75,10 +102,11 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>Каскад: входной узел (RU) → этот сервер</CardTitle>
+        <CardTitle>Каскад: входной узел (RU) → этот сервер по SSH</CardTitle>
         <CardDescription>
-          Пользователь → RU-VPS без панели → этот VPS с NoriPanel → интернет. На RU-узле достаточно прозрачного
-          TCP+UDP ретранслятора: TLS/REALITY не терминируется, все пользователи и лимиты остаются здесь.
+          Схема: Пользователь → RU-VPS → (SSH-туннель) → этот VPS с NoriPanel → интернет. На RU-сервере панель не нужна:
+          он сам подключается по SSH к этому серверу, TCP-порты идут через SSH direct-tcpip, UDP — через локальный
+          UDP-over-SSH агент панели.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -92,9 +120,9 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
             <AlertDescription className="text-foreground">{notice}</AlertDescription>
           </Alert>
         )}
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="w-full space-y-2 sm:w-80">
-            <Label htmlFor="cascade-host">IP или домен входного узла (пусто — выключено)</Label>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="cascade-host">IP или домен входного узла (RU, пусто — выключено)</Label>
             <Input
               id="cascade-host"
               placeholder="203.0.113.10"
@@ -102,39 +130,90 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
               onChange={(e) => setEntryHost(e.target.value)}
             />
           </div>
-          <Button type="button" onClick={save} disabled={busy}>
-            {busy ? "Сохранение…" : "Сохранить входной узел"}
-          </Button>
+          <div className="space-y-2">
+            <Label htmlFor="cascade-ssh-user">SSH-пользователь</Label>
+            <Input id="cascade-ssh-user" value={sshUser} onChange={(e) => setSshUser(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cascade-ssh-port">SSH-порт</Label>
+            <Input
+              id="cascade-ssh-port"
+              type="number"
+              min={1}
+              max={65535}
+              value={sshPort}
+              onChange={(e) => setSshPort(Number(e.target.value))}
+            />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="cascade-ssh-key">SSH-ключ на RU-сервере</Label>
+            <Input
+              id="cascade-ssh-key"
+              value={sshKey}
+              onChange={(e) => setSshKey(e.target.value)}
+              placeholder="/root/.ssh/id_ed25519_relay"
+            />
+          </div>
+          <div className="flex items-end sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={useSSH} onChange={(e) => setUseSSH(e.target.checked)} />
+              Использовать SSH-туннель (рекомендуется)
+            </label>
+          </div>
         </div>
+        <Button type="button" onClick={save} disabled={busy}>
+          {busy ? "Сохранение…" : "Сохранить входной узел"}
+        </Button>
+
         {cascade && cascade.ports.length > 0 && (
-          <div className="space-y-2 rounded-lg border p-3">
+          <div className="space-y-3 rounded-lg border p-3">
             <div className="text-sm text-muted-foreground">
-              Порты инбаундов: {cascade.ports.join(", ")}. Цель ретранслятора:{" "}
-              <code>{cascade.target_host || "укажите «Адрес сервера для подписок» на вкладке «Пользователи»"}</code>
+              Порты инбаундов: {cascade.ports.join(", ")}. Цель:{" "}
+              <code>{cascade.target_host || "укажите «Адрес сервера для подписок» на вкладке «Пользователи и Группы»"}</code>
+              {cascade.ssh && (
+                <>
+                  {" "}
+                  · UDP-over-SSH агент панели: <code>{cascade.agent_addr}</code> (запущен на loopback автоматически)
+                </>
+              )}
             </div>
-            {cascade.relay_cmd ? (
-              <div className="space-y-2">
+            {cascade.setup_cmd && (
+              <div className="space-y-1">
                 <div className="text-xs text-muted-foreground">
-                  Команда на входном RU-VPS (под root, бинарник `nori` в `/usr/local/bin/`):
+                  На RU-сервере один раз создайте ключ и добавьте его на этот VPS:
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="min-w-0 flex-1 rounded-md bg-secondary p-2 text-xs break-all">
+                    {cascade.setup_cmd}
+                  </code>
+                  <Button size="sm" variant="outline" onClick={() => copy(cascade.setup_cmd ?? "", "setup")}>
+                    {copied === "setup" ? "Скопировано" : "Копировать"}
+                  </Button>
+                </div>
+              </div>
+            )}
+            {cascade.relay_cmd ? (
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">
+                  Запуск ретранслятора на RU-сервере (под root, бинарник `nori` в `/usr/local/bin/`):
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <code className="min-w-0 flex-1 rounded-md bg-secondary p-2 text-xs break-all">
                     {cascade.relay_cmd}
                   </code>
-                  <Button size="sm" variant="outline" onClick={copy}>
-                    {copied ? "Скопировано" : "Копировать"}
+                  <Button size="sm" variant="outline" onClick={() => copy(cascade.relay_cmd ?? "", "cmd")}>
+                    {copied === "cmd" ? "Скопировано" : "Копировать"}
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Автозапуск: `bash install-relay.sh --binary /root/nori-linux-amd64 --target{" "}
-                  {cascade.target_host || "&lt;VPS&gt;"} --ports {cascade.ports.join(",")}` — скрипт создаст службу
-                  `nori-relay.service`. Откройте эти порты TCP+UDP в файрволе RU-VPS.
+                  Автозапуск на RU: `bash install-relay.sh --binary /root/nori-linux-amd64 --target{" "}
+                  {cascade.target_host || "&lt;VPS&gt;"} --ports {cascade.ports.join(",")}` (скрипт сам составит
+                  SSH-команду по настройкам выше). Откройте эти порты TCP+UDP в файрволе RU-сервера.
                 </p>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Сначала укажите «Адрес сервера для подписок» (домен/IP этого VPS), чтобы панель сформировала команду
-                ретранслятора.
+                Сначала укажите «Адрес сервера для подписок» (домен/IP этого VPS), чтобы панель сформировала команду.
               </p>
             )}
           </div>

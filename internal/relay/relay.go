@@ -23,10 +23,12 @@ type Options struct {
 	ListenHost string
 	TargetHost string
 	Ports      []int
+	SSH        *SSHConfig
 }
 
 type Relay struct {
 	opts     Options
+	ssh      *sshTransport
 	mu       sync.Mutex
 	closers  []io.Closer
 	stop     chan struct{}
@@ -41,8 +43,12 @@ func Start(opts Options) (*Relay, error) {
 		opts.ListenHost = "0.0.0.0"
 	}
 	opts.TargetHost = strings.TrimSpace(opts.TargetHost)
+	if opts.SSH != nil {
+		// In SSH mode ports are always forwarded to the exit server's loopback listeners.
+		opts.TargetHost = "127.0.0.1"
+	}
 	if opts.TargetHost == "" || strings.ContainsAny(opts.TargetHost, " /\\") || strings.Contains(opts.TargetHost, "://") {
-		return nil, errors.New("relay: укажите корректный target host (IP или домен без схемы)")
+		return nil, errors.New("relay: укажите корректный target host (IP или домен без схемы) или --ssh")
 	}
 	if len(opts.Ports) == 0 {
 		return nil, errors.New("relay: не указаны порты")
@@ -60,12 +66,25 @@ func Start(opts Options) (*Relay, error) {
 	}
 	opts.Ports = ports
 	r := &Relay{opts: opts, stop: make(chan struct{})}
-	for _, port := range ports {
-		if err := r.startTCP(port); err != nil {
-			r.Close()
-			return nil, err
+	var sshErr error
+	if opts.SSH != nil {
+		r.ssh, sshErr = newSSHTransport(*opts.SSH)
+		if sshErr != nil {
+			return nil, sshErr
 		}
-		if err := r.startUDP(port); err != nil {
+	}
+	for _, port := range ports {
+		var err error
+		if r.ssh != nil {
+			if err = r.startSSHTCP(port); err == nil {
+				err = r.startSSHUDP(port)
+			}
+		} else {
+			if err = r.startTCP(port); err == nil {
+				err = r.startUDP(port)
+			}
+		}
+		if err != nil {
 			r.Close()
 			return nil, err
 		}
@@ -87,6 +106,9 @@ func (r *Relay) Close() {
 	r.mu.Unlock()
 	for _, c := range closers {
 		_ = c.Close()
+	}
+	if r.ssh != nil {
+		r.ssh.Close()
 	}
 	r.wg.Wait()
 }
@@ -113,8 +135,14 @@ func (r *Relay) startTCP(port int) error {
 }
 
 func (r *Relay) handleTCP(client net.Conn, target string) {
+	r.handleTCPWithDial(client, func() (net.Conn, error) {
+		return net.DialTimeout("tcp", target, defaultDialTimeout)
+	})
+}
+
+func (r *Relay) handleTCPWithDial(client net.Conn, dial func() (net.Conn, error)) {
 	defer client.Close()
-	upstream, err := net.DialTimeout("tcp", target, defaultDialTimeout)
+	upstream, err := dial()
 	if err != nil {
 		return
 	}

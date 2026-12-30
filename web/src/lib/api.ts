@@ -182,7 +182,21 @@ export type CascadeSettings = {
   entry_host: string;
   target_host: string;
   ports: number[];
+  ssh: boolean;
+  ssh_user: string;
+  ssh_port: number;
+  ssh_key: string;
+  agent_addr: string;
   relay_cmd?: string;
+  setup_cmd?: string;
+};
+
+export type CascadeInput = {
+  entry_host: string;
+  ssh: boolean;
+  ssh_user: string;
+  ssh_port: number;
+  ssh_key: string;
 };
 
 export type UserLink = {
@@ -342,8 +356,8 @@ export const api = {
   saveSubscriptionSettings: (server_address: string) =>
     request<SubscriptionSettings>("/api/settings/subscription", { method: "PUT", body: { server_address } }),
   cascadeSettings: () => request<CascadeSettings>("/api/settings/cascade"),
-  saveCascadeSettings: (entry_host: string) =>
-    request<CascadeSettings>("/api/settings/cascade", { method: "PUT", body: { entry_host } }),
+  saveCascadeSettings: (body: CascadeInput) =>
+    request<CascadeSettings>("/api/settings/cascade", { method: "PUT", body }),
 
   certs: () => request<{ certs: Cert[] }>("/api/certs"),
   issueCert: (body: CertInput) => request<{ cert: Cert }>("/api/certs", { method: "POST", body }),

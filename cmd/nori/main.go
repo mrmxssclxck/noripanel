@@ -70,6 +70,8 @@ func main() {
 		err = runSSH(args)
 	case "relay":
 		err = runRelay(args)
+	case "relay-agent":
+		err = runRelayAgent(args)
 	case "inbound":
 		err = runInbound(args)
 	case "user":
@@ -125,7 +127,10 @@ func printHelp() {
   user [list|add <имя> [--limit-gb N] [--expire-days N]|remove <id>|enable <id>|disable <id>]
                                     пользователи и лимиты трафика
   relay --target <host> --ports <p1,p2,...> [--listen 0.0.0.0]
-                                    прозрачный TCP+UDP ретранслятор входного узла (RU → VPS с панелью)
+        relay --ssh <user@exit[:port]> [--ssh-key <file>] --ports <...>
+                                    ретранслятор входного узла: напрямую или через SSH-туннель (RU → VPS с панелью)
+  relay-agent [--listen 127.0.0.1:19090]
+                                    UDP-over-SSH агент (запускается панелью на exit-VPS автоматически)
   update [--check] [--repo owner/repo]
                                     обновление из GitHub Releases (nori-linux-amd64/arm64),
                                     токен — /etc/nori/github-token или GITHUB_TOKEN
@@ -770,16 +775,26 @@ func runRestore(args []string) error {
 	return nil
 }
 
+func defaultRootSSHFile(name string) string {
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		return filepath.Join(home, ".ssh", name)
+	}
+	return filepath.Join("/root/.ssh", name)
+}
+
 func runRelay(args []string) error {
 	fs := flag.NewFlagSet("relay", flag.ContinueOnError)
-	target := fs.String("target", "", "exit server host (IP or domain)")
+	target := fs.String("target", "", "exit server host for direct mode (IP or domain)")
 	portsStr := fs.String("ports", "", "comma-separated ports to forward (TCP+UDP)")
 	listen := fs.String("listen", "0.0.0.0", "listen address")
+	sshTarget := fs.String("ssh", "", "forward through SSH tunnel: user@exit-host[:port]")
+	sshKey := fs.String("ssh-key", "", "SSH private key for --ssh")
+	sshKnownHosts := fs.String("ssh-known-hosts", defaultRootSSHFile("known_hosts"), "SSH known_hosts file for --ssh")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if strings.TrimSpace(*target) == "" || strings.TrimSpace(*portsStr) == "" {
-		return errors.New("использование: nori relay --target <vps-host> --ports 8443,2053,9443 [--listen 0.0.0.0]")
+	if strings.TrimSpace(*portsStr) == "" || (strings.TrimSpace(*target) == "" && strings.TrimSpace(*sshTarget) == "") {
+		return errors.New("использование: nori relay --target <vps-host> --ports 8443,2053,9443 | --ssh user@host[:port] [--ssh-key file] --ports ...")
 	}
 	var ports []int
 	for _, part := range strings.Split(*portsStr, ",") {
@@ -793,12 +808,44 @@ func runRelay(args []string) error {
 		}
 		ports = append(ports, p)
 	}
-	r, err := relay.Start(relay.Options{ListenHost: *listen, TargetHost: *target, Ports: ports})
+	opts := relay.Options{ListenHost: *listen, TargetHost: *target, Ports: ports}
+	mode := "direct → " + *target
+	if strings.TrimSpace(*sshTarget) != "" {
+		user, host, port, err := parseSSHTarget(*sshTarget)
+		if err != nil {
+			return err
+		}
+		opts.SSH = &relay.SSHConfig{
+			User: user, Host: host, Port: port, KeyPath: *sshKey,
+			Password: os.Getenv("NORI_RELAY_SSH_PASSWORD"), KnownHostsPath: *sshKnownHosts,
+			AgentAddr: relay.DefaultAgentAddr,
+		}
+		mode = fmt.Sprintf("SSH %s@%s:%d", user, host, port)
+	}
+	r, err := relay.Start(opts)
 	if err != nil {
 		return err
 	}
 	defer r.Close()
-	fmt.Printf("NoriPanel relay: TCP+UDP ports %s → %s\n", *portsStr, *target)
+	fmt.Printf("NoriPanel relay: TCP+UDP ports %s (%s)\n", *portsStr, mode)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	<-ctx.Done()
+	return nil
+}
+
+func runRelayAgent(args []string) error {
+	fs := flag.NewFlagSet("relay-agent", flag.ContinueOnError)
+	listen := fs.String("listen", relay.DefaultAgentAddr, "localhost listen address")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	agent, err := relay.StartAgent(*listen)
+	if err != nil {
+		return err
+	}
+	defer agent.Close()
+	fmt.Printf("NoriPanel relay-agent: UDP-over-SSH on %s\n", *listen)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	<-ctx.Done()

@@ -254,13 +254,11 @@ func (s *Server) getCascadeSettings(c *gin.Context) {
 }
 
 func (s *Server) putCascadeSettings(c *gin.Context) {
-	var req struct {
-		EntryHost string `json:"entry_host"`
-	}
+	var req panel.CascadeInput
 	if !bindJSON(c, &req) {
 		return
 	}
-	if err := s.panel.SaveCascadeSettings(req.EntryHost); err != nil {
+	if err := s.panel.SaveCascadeSettings(req); err != nil {
 		panelError(c, err)
 		return
 	}

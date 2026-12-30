@@ -7,20 +7,56 @@ import (
 	"strings"
 )
 
-const SettingEntryHost = "entry_host"
+const (
+	SettingEntryHost      = "entry_host"
+	settingCascadeSSH     = "cascade_ssh"
+	settingCascadeSSHUser = "cascade_ssh_user"
+	settingCascadeSSHPort = "cascade_ssh_port"
+	settingCascadeSSHKey  = "cascade_ssh_key"
+
+	defaultCascadeSSHUser = "root"
+	defaultCascadeSSHPort = 22
+	defaultCascadeSSHKey  = "/root/.ssh/id_ed25519_relay"
+	relayAgentAddr        = "127.0.0.1:19090"
+)
+
+// CascadeInput is the editable cascade configuration (RU entry node -> this panel via SSH).
+type CascadeInput struct {
+	EntryHost string `json:"entry_host"`
+	SSH       bool   `json:"ssh"`
+	SSHUser   string `json:"ssh_user"`
+	SSHPort   int    `json:"ssh_port"`
+	SSHKey    string `json:"ssh_key"`
+}
 
 // CascadeSettings describes the RU entry VPS relay that forwards traffic to this panel.
 type CascadeSettings struct {
 	EntryHost  string `json:"entry_host"`
 	TargetHost string `json:"target_host"`
 	Ports      []int  `json:"ports"`
+	SSH        bool   `json:"ssh"`
+	SSHUser    string `json:"ssh_user"`
+	SSHPort    int    `json:"ssh_port"`
+	SSHKey     string `json:"ssh_key"`
+	AgentAddr  string `json:"agent_addr"`
 	RelayCmd   string `json:"relay_cmd,omitempty"`
+	SetupCmd   string `json:"setup_cmd,omitempty"`
 }
 
-func (s *Service) entryHostLocked() string {
+func (s *Service) settingLocked(key string) string {
 	var v string
-	_ = s.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, SettingEntryHost).Scan(&v)
+	_ = s.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
 	return strings.TrimSpace(v)
+}
+
+func (s *Service) entryHostLocked() string { return s.settingLocked(SettingEntryHost) }
+
+func parseBoolSetting(v string, def bool) bool {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" {
+		return def
+	}
+	return v != "0" && v != "false" && v != "off" && v != "no"
 }
 
 func validateEntryHost(host string) error {
@@ -34,14 +70,33 @@ func validateEntryHost(host string) error {
 	return nil
 }
 
-// CascadeSettings returns the entry host and the relay command for the RU relay server.
+// CascadeSettings returns the entry host, SSH tunnel settings and the relay command for the RU relay server.
 func (s *Service) CascadeSettings() CascadeSettings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	sshUser := s.settingLocked(settingCascadeSSHUser)
+	if sshUser == "" {
+		sshUser = defaultCascadeSSHUser
+	}
+	sshPort := defaultCascadeSSHPort
+	if raw := s.settingLocked(settingCascadeSSHPort); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 && n <= 65535 {
+			sshPort = n
+		}
+	}
+	sshKey := s.settingLocked(settingCascadeSSHKey)
+	if sshKey == "" {
+		sshKey = defaultCascadeSSHKey
+	}
 	out := CascadeSettings{
 		EntryHost:  s.entryHostLocked(),
 		TargetHost: s.serverAddressLocked(),
 		Ports:      []int{},
+		SSH:        parseBoolSetting(s.settingLocked(settingCascadeSSH), true),
+		SSHUser:    sshUser,
+		SSHPort:    sshPort,
+		SSHKey:     sshKey,
+		AgentAddr:  relayAgentAddr,
 	}
 	seen := map[int]bool{}
 	all, err := s.enabledInboundsLocked()
@@ -59,19 +114,75 @@ func (s *Service) CascadeSettings() CascadeSettings {
 		for i, p := range out.Ports {
 			parts[i] = strconv.Itoa(p)
 		}
-		out.RelayCmd = "nori relay --target " + out.TargetHost + " --ports " + strings.Join(parts, ",")
+		portsArg := "--ports " + strings.Join(parts, ",")
+		if out.SSH {
+			target := out.TargetHost
+			if out.SSHPort != 0 && out.SSHPort != 22 {
+				target = target + ":" + strconv.Itoa(out.SSHPort)
+			}
+			out.RelayCmd = "nori relay --ssh " + out.SSHUser + "@" + target + " --ssh-key " + out.SSHKey + " " + portsArg
+			out.SetupCmd = "ssh-keygen -t ed25519 -f " + out.SSHKey + " -N \"\" && ssh-copy-id -i " + out.SSHKey + ".pub " +
+				out.SSHUser + "@" + target
+		} else {
+			out.RelayCmd = "nori relay --target " + out.TargetHost + " " + portsArg
+		}
 	}
 	return out
 }
 
-// SaveCascadeSettings stores the entry host (empty disables host override in subscriptions).
-func (s *Service) SaveCascadeSettings(entryHost string) error {
-	entryHost = strings.TrimSpace(entryHost)
-	if err := validateEntryHost(entryHost); err != nil {
+// SaveCascadeSettings stores the entry host and SSH relay settings.
+func (s *Service) SaveCascadeSettings(in CascadeInput) error {
+	in.EntryHost = strings.TrimSpace(in.EntryHost)
+	if err := validateEntryHost(in.EntryHost); err != nil {
 		return err
+	}
+	in.SSHUser = strings.TrimSpace(in.SSHUser)
+	if in.SSHUser == "" {
+		in.SSHUser = defaultCascadeSSHUser
+	}
+	if strings.ContainsAny(in.SSHUser, " \t\r\n@/\\") {
+		return errors.New("некорректное имя пользователя SSH")
+	}
+	if in.SSHPort == 0 {
+		in.SSHPort = defaultCascadeSSHPort
+	}
+	if in.SSHPort < 1 || in.SSHPort > 65535 {
+		return errors.New("порт SSH должен быть от 1 до 65535")
+	}
+	in.SSHKey = strings.TrimSpace(in.SSHKey)
+	if in.SSHKey == "" {
+		in.SSHKey = defaultCascadeSSHKey
+	}
+	if strings.ContainsAny(in.SSHKey, " \t\r\n") {
+		return errors.New("путь к SSH-ключу не должен содержать пробелы")
+	}
+	if in.SSH && in.EntryHost != "" && in.SSHKey == "" {
+		return errors.New("укажите путь к SSH-ключу для туннеля")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.db.Exec(`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, SettingEntryHost, entryHost)
-	return err
+	set := func(key, value string) error {
+		_, err := s.db.Exec(`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
+		return err
+	}
+	if err := set(SettingEntryHost, in.EntryHost); err != nil {
+		return err
+	}
+	if err := set(settingCascadeSSH, boolSetting(in.SSH)); err != nil {
+		return err
+	}
+	if err := set(settingCascadeSSHUser, in.SSHUser); err != nil {
+		return err
+	}
+	if err := set(settingCascadeSSHPort, strconv.Itoa(in.SSHPort)); err != nil {
+		return err
+	}
+	return set(settingCascadeSSHKey, in.SSHKey)
+}
+
+func boolSetting(v bool) string {
+	if v {
+		return "1"
+	}
+	return "0"
 }
