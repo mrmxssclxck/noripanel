@@ -519,10 +519,10 @@ export function UsersCard({ tick, onChanged }: Props) {
               ))}
             </div>
             <div className="hidden w-full max-w-full xl:block">
-              <div className="rounded-xl border border-white/[0.07]">
+              <div className="rounded-[20px] border border-white/[0.12]">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-white/[0.07] bg-white/[0.02] text-left text-[11px] tracking-wider text-muted-foreground uppercase">
+                    <tr className="border-b border-white/[0.08] bg-white/[0.03] text-left text-[11px] tracking-wider text-muted-foreground uppercase">
                       <th className="py-2.5 pr-3 pl-4 font-medium">Имя</th>
                       <th className="py-2.5 pr-3 font-medium whitespace-nowrap">Статус</th>
                       <th className="py-2.5 pr-3 font-medium">Трафик</th>
@@ -536,7 +536,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                     {list.map((u) => (
                       <tr
                         key={u.id}
-                        className="border-b border-white/[0.05] transition-colors last:border-0 hover:bg-white/[0.02]"
+                        className="border-b border-white/[0.06] transition-colors last:border-0 hover:bg-white/[0.03]"
                       >
                         <td className="max-w-[180px] py-3 pr-3 pl-4 align-middle font-medium break-words">
                           {u.name}
@@ -602,12 +602,12 @@ export function UsersCard({ tick, onChanged }: Props) {
                                   />
                                   <div
                                     role="menu"
-                                    className="absolute top-full right-0 z-30 mt-1 w-44 rounded-xl border border-white/10 bg-card/95 p-1 text-left shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
+                                    className="absolute top-full right-0 z-30 mt-1 w-44 rounded-[20px] border border-white/[0.17] bg-[#3a3a3e] p-1.5 text-left shadow-[0_24px_50px_-16px_rgba(0,0,0,0.5)]"
                                   >
                                     <button
                                       type="button"
                                       role="menuitem"
-                                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+                                      className="flex w-full items-center rounded-[14px] px-3 py-2 text-sm text-white/75 transition-colors hover:bg-white/[0.1] hover:text-foreground"
                                       onClick={() => {
                                         setMenuId(null);
                                         resetTraffic(u);
@@ -618,7 +618,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                                     <button
                                       type="button"
                                       role="menuitem"
-                                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+                                      className="flex w-full items-center rounded-[14px] px-3 py-2 text-sm text-white/75 transition-colors hover:bg-white/[0.1] hover:text-foreground"
                                       onClick={() => {
                                         setMenuId(null);
                                         toggle(u);
@@ -629,7 +629,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                                     <button
                                       type="button"
                                       role="menuitem"
-                                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-sm text-destructive transition-colors hover:bg-destructive/10"
+                                      className="flex w-full items-center rounded-[14px] px-3 py-2 text-sm text-destructive transition-colors hover:bg-destructive/15"
                                       onClick={() => {
                                         setMenuId(null);
                                         remove(u);

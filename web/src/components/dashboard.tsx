@@ -339,6 +339,74 @@ function initialSection(): Section {
   return NAV_ITEMS.some((item) => item.id === hash) ? (hash as Section) : "dashboard";
 }
 
+function NavIcon({ id }: { id: Section }) {
+  const common = {
+    width: 19,
+    height: 19,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.9,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  switch (id) {
+    case "dashboard":
+      return (
+        <svg {...common}>
+          <rect x="3" y="3" width="7" height="9" rx="1.5" />
+          <rect x="14" y="3" width="7" height="5" rx="1.5" />
+          <rect x="14" y="12" width="7" height="9" rx="1.5" />
+          <rect x="3" y="16" width="7" height="5" rx="1.5" />
+        </svg>
+      );
+    case "inbounds":
+      return (
+        <svg {...common}>
+          <rect x="2" y="3" width="20" height="8" rx="2" />
+          <rect x="2" y="13" width="20" height="8" rx="2" />
+          <line x1="6" y1="7" x2="6.01" y2="7" />
+          <line x1="6" y1="17" x2="6.01" y2="17" />
+        </svg>
+      );
+    case "cascade":
+      return (
+        <svg {...common}>
+          <circle cx="5" cy="12" r="2" />
+          <circle cx="19" cy="12" r="2" />
+          <path d="M7 12h10" />
+          <path d="M12 5v4" />
+          <path d="M12 15v4" />
+        </svg>
+      );
+    case "cdn":
+      return (
+        <svg {...common}>
+          <path d="M17.5 19H7a5 5 0 0 1-.8-9.94A6 6 0 0 1 17.8 8.5 4.5 4.5 0 0 1 17.5 19Z" />
+        </svg>
+      );
+    case "stub":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18" />
+          <path d="M12 3a14 14 0 0 1 0 18" />
+          <path d="M12 3a14 14 0 0 0 0 18" />
+        </svg>
+      );
+    case "users":
+      return (
+        <svg {...common}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+  }
+}
+
 export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
   const [tick, setTick] = useState(0);
   const [section, setSection] = useState<Section>(() => initialSection());
@@ -359,69 +427,94 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
   };
 
   return (
-    <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-background/75 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 md:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary via-primary to-[oklch(0.7_0.16_220)] text-sm font-bold text-primary-foreground shadow-[0_10px_30px_-12px_var(--primary)]">
-              N
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold tracking-tight">NoriPanel</div>
-              <div className="truncate text-[10px] uppercase tracking-[0.14em] text-muted-foreground sm:text-[11px] sm:tracking-[0.16em]">
-                Proxy control
-              </div>
-            </div>
+    <div className="min-h-dvh p-2.5 sm:p-4">
+      <header className="sticky top-2 z-30 mx-auto mb-3 max-w-[1440px] sm:top-3 sm:mb-4">
+        <div className="flex items-center gap-2.5 rounded-[26px] border border-white/[0.17] bg-white/[0.08] px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_30px_60px_-28px_rgba(0,0,0,0.7)] backdrop-blur-xl sm:gap-3 sm:px-4">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary font-display text-lg text-primary-foreground shadow-[0_8px_16px_-8px_rgba(0,0,0,0.5)]">
+            N
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-muted-foreground sm:flex">
-              <span className="size-1.5 rounded-full bg-primary shadow-[0_0_10px_var(--primary)]" />
-              {user.username}
-            </div>
-            <Button variant="outline" size="sm" onClick={onLogout}>
-              Выйти
-            </Button>
+          <div className="font-display text-base tracking-tight sm:text-lg">NoriPanel</div>
+          <div className="hidden items-center gap-2 rounded-full bg-white/[0.11] px-3.5 py-1.5 text-xs font-semibold text-white/90 md:flex">
+            <span className="size-2 rounded-full bg-[#5eeaa8] shadow-[0_0_10px_#5eeaa8]" />
+            Онлайн
           </div>
+          <div className="min-w-0 flex-1" />
+          <div className="hidden items-center gap-2 rounded-full bg-white/[0.11] px-3.5 py-1.5 text-xs font-semibold text-white/90 sm:flex">
+            <span className="size-1.5 rounded-full bg-primary" />
+            <span className="max-w-28 truncate">{user.username}</span>
+          </div>
+          <Button variant="outline" size="sm" onClick={onLogout} className="gap-1.5">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            Выйти
+          </Button>
         </div>
       </header>
 
-      <div className="safe-bottom mx-auto flex max-w-7xl gap-6 px-4 py-4 sm:px-6 sm:py-5 md:px-8 md:py-6">
+      <div className="safe-bottom mx-auto flex max-w-[1440px] gap-3 sm:gap-4">
         <aside className="hidden w-60 shrink-0 lg:block">
-          <nav className="sticky top-20 space-y-1 rounded-2xl border border-white/[0.07] bg-card/55 p-2 backdrop-blur-xl">
-            <div className="px-2.5 pt-1.5 pb-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+          <nav className="sticky top-[86px] rounded-[34px] border border-white/[0.17] bg-white/[0.08] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_30px_60px_-28px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+            <div className="px-3 pt-2 pb-3 text-[11px] font-bold tracking-[0.16em] text-white/50 uppercase">
               Навигация
             </div>
-            {NAV_ITEMS.map((item) => {
-              const active = section === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => selectSection(item.id)}
-                  className={cn(
-                    "group flex w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2.5 text-left transition-all duration-200",
-                    active
-                      ? "bg-primary text-primary-foreground shadow-[0_12px_30px_-14px_var(--primary)]"
-                      : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground",
-                  )}
-                >
-                  <span className="text-sm font-medium">{item.label}</span>
-                  <span
+            <div className="space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectSection(item.id)}
                     className={cn(
-                      "text-[11px]",
-                      active ? "text-primary-foreground/70" : "text-muted-foreground/70",
+                      "group flex w-full items-center gap-3 rounded-full p-1.5 pr-4 text-left transition-all duration-200",
+                      active
+                        ? "bg-primary text-primary-foreground shadow-[0_12px_22px_-12px_rgba(0,0,0,0.55)]"
+                        : "text-white/75 hover:bg-white/[0.08] hover:text-white",
                     )}
                   >
-                    {item.hint}
-                  </span>
-                </button>
-              );
-            })}
+                    <span
+                      className={cn(
+                        "flex size-9 shrink-0 items-center justify-center rounded-full transition-colors",
+                        active
+                          ? "bg-black/10 text-primary-foreground"
+                          : "bg-white/[0.11] text-white/80 group-hover:bg-white/[0.16]",
+                      )}
+                    >
+                      <NavIcon id={item.id} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">{item.label}</span>
+                      <span
+                        className={cn(
+                          "block truncate text-[11px] font-medium",
+                          active ? "text-primary-foreground/60" : "text-white/45",
+                        )}
+                      >
+                        {item.hint}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </nav>
         </aside>
 
-        <main className="min-w-0 flex-1 space-y-4 sm:space-y-6">
-          <div className="no-scrollbar sticky top-[61px] z-20 -mx-4 flex gap-2 overflow-x-auto border-b border-white/[0.06] bg-background/85 px-4 py-2 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:hidden">
+        <main className="min-w-0 flex-1">
+          <div className="no-scrollbar sticky top-[72px] z-20 mb-3 flex gap-1.5 overflow-x-auto rounded-full border border-white/[0.17] bg-white/[0.08] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.20)] backdrop-blur-xl sm:top-[80px] lg:hidden">
             {NAV_ITEMS.map((item) => {
               const active = section === item.id;
               return (
@@ -431,10 +524,10 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
                   data-mobile-nav={item.id}
                   onClick={() => selectSection(item.id)}
                   className={cn(
-                    "min-h-10 shrink-0 scroll-mx-4 whitespace-nowrap rounded-xl border px-3.5 py-2 text-sm font-medium transition-all duration-200",
+                    "min-h-9 shrink-0 scroll-mx-4 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all duration-200",
                     active
-                      ? "border-primary bg-primary text-primary-foreground shadow-[0_10px_24px_-14px_var(--primary)]"
-                      : "border-white/10 bg-card/60 text-muted-foreground backdrop-blur hover:text-foreground",
+                      ? "bg-primary text-primary-foreground shadow-[0_10px_24px_-14px_rgba(0,0,0,0.55)]"
+                      : "text-white/70 hover:bg-white/[0.08] hover:text-white",
                   )}
                 >
                   {item.label}
@@ -443,57 +536,58 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
             })}
           </div>
 
-          <div className="space-y-1 sm:space-y-1.5">
-            <div className="text-[10px] font-medium uppercase tracking-[0.2em] text-primary/80 sm:text-[11px]">
-              NoriPanel workspace
+          <section className="rounded-[30px] border border-white/[0.17] bg-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_30px_60px_-28px_rgba(0,0,0,0.7)]">
+            <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-7">
+              <h1 className="font-display text-[22px] leading-tight tracking-[-0.02em] sm:text-[28px]">
+                {current.title}
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">{current.description}</p>
             </div>
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl md:text-3xl">{current.title}</h1>
-            <p className="max-w-2xl text-sm text-muted-foreground">{current.description}</p>
-          </div>
 
-          <div key={section} className="page-enter">
-            {section === "dashboard" && (
-              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
-                <StatusCard tick={tick} />
-                <CoreCard tick={tick} onChanged={changed} />
-                <SystemCard tick={tick} />
-                <ChecksCard tick={tick} />
-                <TelegramCard tick={tick} onChanged={changed} />
-                <SecurityCard user={user} onUserChange={onUserChange} />
-              </div>
-            )}
+            <div key={section} className="page-enter px-4 pb-5 sm:px-7 sm:pb-7">
+              {section === "dashboard" && (
+                <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                  <StatusCard tick={tick} />
+                  <CoreCard tick={tick} onChanged={changed} />
+                  <SystemCard tick={tick} />
+                  <ChecksCard tick={tick} />
+                  <TelegramCard tick={tick} onChanged={changed} />
+                  <SecurityCard user={user} onUserChange={onUserChange} />
+                </div>
+              )}
 
-            {section === "inbounds" && (
-              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
-                <InboundsCard tick={tick} onChanged={changed} />
-              </div>
-            )}
+              {section === "inbounds" && (
+                <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                  <InboundsCard tick={tick} onChanged={changed} />
+                </div>
+              )}
 
-            {section === "cascade" && (
-              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
-                <CascadeEntryCard tick={tick} onChanged={changed} />
-              </div>
-            )}
+              {section === "cascade" && (
+                <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                  <CascadeEntryCard tick={tick} onChanged={changed} />
+                </div>
+              )}
 
-            {section === "cdn" && (
-              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
-                <CdnCard tick={tick} onChanged={changed} />
-                <CertsCard tick={tick} onChanged={changed} />
-              </div>
-            )}
+              {section === "cdn" && (
+                <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                  <CdnCard tick={tick} onChanged={changed} />
+                  <CertsCard tick={tick} onChanged={changed} />
+                </div>
+              )}
 
-            {section === "stub" && (
-              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
-                <StubCard tick={tick} onChanged={changed} />
-              </div>
-            )}
+              {section === "stub" && (
+                <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                  <StubCard tick={tick} onChanged={changed} />
+                </div>
+              )}
 
-            {section === "users" && (
-              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
-                <UsersCard tick={tick} onChanged={changed} />
-              </div>
-            )}
-          </div>
+              {section === "users" && (
+                <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                  <UsersCard tick={tick} onChanged={changed} />
+                </div>
+              )}
+            </div>
+          </section>
         </main>
       </div>
     </div>

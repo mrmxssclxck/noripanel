@@ -1,5 +1,50 @@
 @import "tailwindcss";
 
+/* Kitsune-style fonts (SIL Open Font License) */
+@font-face {
+  font-family: "Unbounded";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/Unbounded-400-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Unbounded";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/Unbounded-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("./assets/fonts/PlusJakartaSans-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/JetBrainsMono-400-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/JetBrainsMono-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -16,30 +61,39 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 6px);
-  --radius-md: calc(var(--radius) - 4px);
-  --radius-lg: var(--radius);
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Unbounded", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: 0.875rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.25rem;
 }
 
 :root {
   color-scheme: dark;
-  --radius: 1rem;
+  --radius: 1.25rem;
 
-  --background: oklch(0.135 0.014 268);
-  --foreground: oklch(0.96 0.006 260);
-  --card: oklch(0.175 0.016 268);
-  --card-foreground: oklch(0.96 0.006 260);
-  --primary: oklch(0.82 0.15 178);
-  --primary-foreground: oklch(0.16 0.03 250);
-  --secondary: oklch(0.225 0.02 268);
-  --secondary-foreground: oklch(0.93 0.008 260);
-  --muted: oklch(0.21 0.018 268);
-  --muted-foreground: oklch(0.68 0.02 262);
-  --destructive: oklch(0.68 0.2 24);
-  --destructive-foreground: oklch(0.98 0.01 0);
-  --border: oklch(0.3 0.022 268);
-  --input: oklch(0.3 0.022 268);
-  --ring: oklch(0.78 0.15 185);
+  /* Kitsune "night" glass palette */
+  --background: #2b2b2e;
+  --foreground: #f6f6f8;
+  --card: rgba(255, 255, 255, 0.05);
+  --card-foreground: #f6f6f8;
+  --primary: #f6f6f8;
+  --primary-foreground: #17131a;
+  --secondary: rgba(255, 255, 255, 0.1);
+  --secondary-foreground: #f6f6f8;
+  --muted: rgba(255, 255, 255, 0.08);
+  --muted-foreground: rgba(255, 255, 255, 0.7);
+  --destructive: #ff8070;
+  --destructive-foreground: #2a0a06;
+  --border: rgba(255, 255, 255, 0.17);
+  --input: rgba(255, 255, 255, 0.17);
+  --ring: #f6f6f8;
+
+  --ok: #5eeaa8;
+  --warn: #ffc15a;
 }
 
 @layer base {
@@ -56,16 +110,21 @@
   }
   body {
     min-height: 100dvh;
-    background-color: var(--background);
-    background-image:
-      radial-gradient(1100px 620px at 8% -12%, oklch(0.55 0.16 185 / 0.22), transparent 62%),
-      radial-gradient(900px 560px at 100% 0%, oklch(0.5 0.18 292 / 0.18), transparent 60%),
-      radial-gradient(900px 700px at 50% 115%, oklch(0.45 0.14 200 / 0.12), transparent 65%);
+    background-color: #2b2b2e;
+    background-image: radial-gradient(1100px 600px at 6% -12%, rgba(255, 255, 255, 0.08), transparent 60%);
     background-attachment: fixed;
     color: var(--foreground);
-    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--font-sans);
+    font-weight: 500;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
   }
   button,
   [role="button"],
@@ -79,13 +138,23 @@
     block-size: 1rem;
     flex-shrink: 0;
   }
+  code,
+  kbd,
+  pre {
+    font-family: var(--font-mono);
+  }
   code {
     overflow-wrap: anywhere;
   }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
   ::selection {
-    background: color-mix(in oklab, var(--primary) 35%, transparent);
+    background: color-mix(in srgb, var(--primary) 45%, transparent);
     color: var(--foreground);
   }
+  scrollbar-color: rgba(255, 255, 255, 0.17) transparent;
   ::-webkit-scrollbar {
     width: 9px;
     height: 9px;
@@ -95,10 +164,10 @@
   }
   ::-webkit-scrollbar-thumb {
     border-radius: 999px;
-    background: color-mix(in oklab, var(--foreground) 16%, transparent);
+    background: rgba(255, 255, 255, 0.17);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in oklab, var(--foreground) 26%, transparent);
+    background: rgba(255, 255, 255, 0.28);
   }
 }
 

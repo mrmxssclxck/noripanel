@@ -5,22 +5,24 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-200 outline-none focus-visible:ring-4 focus-visible:ring-ring/15 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all duration-200 outline-none focus-visible:ring-4 focus-visible:ring-white/20 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_10px_28px_-12px_var(--primary)] hover:brightness-105",
-        destructive: "bg-destructive text-destructive-foreground shadow-[0_10px_28px_-14px_var(--destructive)] hover:brightness-105",
-        outline: "border border-white/10 bg-white/[0.035] text-foreground hover:border-white/20 hover:bg-white/[0.07]",
-        secondary: "bg-secondary/80 text-secondary-foreground hover:bg-secondary",
-        ghost: "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-primary text-primary-foreground shadow-[0_8px_16px_-12px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.18)] hover:brightness-105",
+        destructive:
+          "border border-destructive/45 bg-destructive/15 text-destructive hover:bg-destructive/25",
+        outline:
+          "border border-white/[0.17] bg-white/[0.11] text-foreground hover:border-white/30 hover:bg-white/[0.16]",
+        secondary: "bg-white/[0.11] text-foreground hover:bg-white/[0.16]",
+        ghost: "text-muted-foreground hover:bg-white/[0.08] hover:text-foreground",
+        link: "text-foreground underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-9 gap-1.5 rounded-lg px-3 has-[>svg]:px-2.5 sm:h-8",
-        lg: "h-11 rounded-xl px-6 has-[>svg]:px-4",
+        default: "h-10 px-5 py-2 has-[>svg]:px-4",
+        sm: "h-9 gap-1.5 rounded-full px-4 text-[13px] has-[>svg]:px-3",
+        lg: "h-11 rounded-full px-6 has-[>svg]:px-5",
         icon: "size-10",
       },
     },
