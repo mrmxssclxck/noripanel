@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Installs a lightweight NoriPanel entry relay (TCP+UDP transparent forwarder) on a VPS without the panel.
-# Usage: sudo bash install-relay.sh --ssh root@exit-vps --ssh-key /root/.ssh/id_ed25519_relay --ports 8443,2053,9443
+# Usage: sudo bash install-relay.sh --ssh root@exit-vps --ports 8443,2053,9443 [--ssh-key PATH] [--ssh-password PW]
+#        (password is asked interactively if the key is not authorized yet; then an ed25519 key is generated automatically)
 #        or direct mode: sudo bash install-relay.sh --target exit-vps --ports 8443,2053,9443
 set -euo pipefail
 
 TARGET=""
 SSH_TARGET=""
 SSH_KEY=""
+SSH_PASSWORD="${NORI_RELAY_SSH_PASSWORD:-}"
 SSH_KNOWN_HOSTS="/root/.ssh/known_hosts"
 PORTS=""
 BINARY=""
@@ -20,6 +22,7 @@ NoriPanel entry relay installer (RU VPS without panel)
 Options:
   --ssh USER@HOST[:PORT]  connect to exit VPS through an SSH tunnel (recommended)
   --ssh-key PATH          SSH private key for --ssh (default: /root/.ssh/id_ed25519_relay)
+  --ssh-password PW       one-time SSH password for the exit VPS (or enter interactively / NORI_RELAY_SSH_PASSWORD)
   --ssh-known-hosts PATH  SSH known_hosts file (default: /root/.ssh/known_hosts)
   --target HOST           direct mode without SSH: exit VPS (IP or domain)
   --ports LIST            comma-separated ports to forward TCP+UDP (required)
@@ -37,6 +40,7 @@ while [[ $# -gt 0 ]]; do
     --target) TARGET="${2:-}"; shift 2 ;;
     --ssh) SSH_TARGET="${2:-}"; shift 2 ;;
     --ssh-key) SSH_KEY="${2:-}"; shift 2 ;;
+    --ssh-password) SSH_PASSWORD="${2:-}"; shift 2 ;;
     --ssh-known-hosts) SSH_KNOWN_HOSTS="${2:-}"; shift 2 ;;
     --ports) PORTS="${2:-}"; shift 2 ;;
     --listen) LISTEN="${2:-}"; shift 2 ;;
@@ -53,8 +57,50 @@ command -v systemctl >/dev/null 2>&1 || die "systemd is required"
 [[ -n "$PORTS" ]] || die "--ports is required (e.g. 8443,2053,9443)"
 if [[ -n "$SSH_TARGET" ]]; then
   [[ -n "$SSH_KEY" ]] || SSH_KEY="/root/.ssh/id_ed25519_relay"
-  [[ -f "$SSH_KEY" ]] || die "SSH key not found: $SSH_KEY (create: ssh-keygen -t ed25519 -f $SSH_KEY -N \"\" && ssh-copy-id -i $SSH_KEY.pub $SSH_TARGET)"
+  mkdir -p "$(dirname "$SSH_KNOWN_HOSTS")" "$(dirname "$SSH_KEY")"
+  chmod 700 "$(dirname "$SSH_KNOWN_HOSTS")" "$(dirname "$SSH_KEY")"
+  SSH_OPTS=(-o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$SSH_KNOWN_HOSTS" -o ConnectTimeout=15)
+  ssh_key_works() {
+    ssh -i "$SSH_KEY" -o BatchMode=yes "${SSH_OPTS[@]}" "$SSH_TARGET" true >/dev/null 2>&1
+  }
+  if [[ ! -f "$SSH_KEY" ]]; then
+    log "Generating SSH key $SSH_KEY"
+    mkdir -p "$(dirname "$SSH_KEY")"
+    chmod 700 "$(dirname "$SSH_KEY")"
+    ssh-keygen -t ed25519 -f "$SSH_KEY" -N "" -C "nori-relay" >/dev/null
+  fi
   chmod 600 "$SSH_KEY"
+  if ! ssh_key_works; then
+    if [[ -z "$SSH_PASSWORD" ]]; then
+      if [[ -t 0 ]]; then
+        read -rsp "SSH password for $SSH_TARGET (used once to add the key, not stored): " SSH_PASSWORD
+        echo
+      else
+        die "SSH key is not authorized on $SSH_TARGET; pass --ssh-password, set NORI_RELAY_SSH_PASSWORD or run interactively"
+      fi
+    fi
+    [[ -n "$SSH_PASSWORD" ]] || die "empty SSH password"
+    ASKPASS="$(mktemp /tmp/nori-askpass.XXXXXX)"
+    cleanup_askpass() { rm -f "$ASKPASS"; }
+    trap cleanup_askpass EXIT
+    printf '#!/bin/sh\nprintf "%%s\\n" "$NORI_SSH_PASS"\n' >"$ASKPASS"
+    chmod 700 "$ASKPASS"
+    PUBKEY="$(cat "$SSH_KEY.pub")"
+    log "Authorizing SSH key on $SSH_TARGET using password"
+    if ! NORI_SSH_PASS="$SSH_PASSWORD" SSH_ASKPASS="$ASKPASS" SSH_ASKPASS_REQUIRE=force DISPLAY=:0 \
+      ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 \
+        -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$SSH_KNOWN_HOSTS" -o ConnectTimeout=15 "$SSH_TARGET" \
+        "umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; grep -qxF '$PUBKEY' ~/.ssh/authorized_keys || printf '%s\\n' '$PUBKEY' >> ~/.ssh/authorized_keys"; then
+      cleanup_askpass
+      trap - EXIT
+      die "failed to authorize SSH key on $SSH_TARGET (check password/SSH access)"
+    fi
+    cleanup_askpass
+    trap - EXIT
+    unset SSH_PASSWORD
+    ssh_key_works || die "SSH key login to $SSH_TARGET failed after authorization"
+    log "SSH key installed on $SSH_TARGET; password is no longer needed"
+  fi
   RELAY_ARGS="relay --ssh $SSH_TARGET --ports $PORTS --listen $LISTEN --ssh-key $SSH_KEY --ssh-known-hosts $SSH_KNOWN_HOSTS"
 else
   RELAY_ARGS="relay --target $TARGET --ports $PORTS --listen $LISTEN"

@@ -13,34 +13,39 @@ const (
 	settingCascadeSSHUser = "cascade_ssh_user"
 	settingCascadeSSHPort = "cascade_ssh_port"
 	settingCascadeSSHKey  = "cascade_ssh_key"
+	settingEntrySSHPort   = "cascade_entry_ssh_port"
 
 	defaultCascadeSSHUser = "root"
 	defaultCascadeSSHPort = 22
+	defaultEntrySSHPort   = 22
 	defaultCascadeSSHKey  = "/root/.ssh/id_ed25519_relay"
 	relayAgentAddr        = "127.0.0.1:19090"
 )
 
 // CascadeInput is the editable cascade configuration (RU entry node -> this panel via SSH).
 type CascadeInput struct {
-	EntryHost string `json:"entry_host"`
-	SSH       bool   `json:"ssh"`
-	SSHUser   string `json:"ssh_user"`
-	SSHPort   int    `json:"ssh_port"`
-	SSHKey    string `json:"ssh_key"`
+	EntryHost    string `json:"entry_host"`
+	EntrySSHPort int    `json:"entry_ssh_port"`
+	Password     string `json:"password,omitempty"` // one-time SSH password for the RU server, never stored
+	SSH          bool   `json:"ssh"`
+	SSHUser      string `json:"ssh_user"`
+	SSHPort      int    `json:"ssh_port"`
+	SSHKey       string `json:"ssh_key"`
 }
 
 // CascadeSettings describes the RU entry VPS relay that forwards traffic to this panel.
 type CascadeSettings struct {
-	EntryHost  string `json:"entry_host"`
-	TargetHost string `json:"target_host"`
-	Ports      []int  `json:"ports"`
-	SSH        bool   `json:"ssh"`
-	SSHUser    string `json:"ssh_user"`
-	SSHPort    int    `json:"ssh_port"`
-	SSHKey     string `json:"ssh_key"`
-	AgentAddr  string `json:"agent_addr"`
-	RelayCmd   string `json:"relay_cmd,omitempty"`
-	SetupCmd   string `json:"setup_cmd,omitempty"`
+	EntryHost    string `json:"entry_host"`
+	EntrySSHPort int    `json:"entry_ssh_port"`
+	TargetHost   string `json:"target_host"`
+	Ports        []int  `json:"ports"`
+	SSH          bool   `json:"ssh"`
+	SSHUser      string `json:"ssh_user"`
+	SSHPort      int    `json:"ssh_port"`
+	SSHKey       string `json:"ssh_key"`
+	AgentAddr    string `json:"agent_addr"`
+	RelayCmd     string `json:"relay_cmd,omitempty"`
+	SetupCmd     string `json:"setup_cmd,omitempty"`
 }
 
 func (s *Service) settingLocked(key string) string {
@@ -74,6 +79,10 @@ func validateEntryHost(host string) error {
 func (s *Service) CascadeSettings() CascadeSettings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.cascadeSettingsLocked()
+}
+
+func (s *Service) cascadeSettingsLocked() CascadeSettings {
 	sshUser := s.settingLocked(settingCascadeSSHUser)
 	if sshUser == "" {
 		sshUser = defaultCascadeSSHUser
@@ -84,19 +93,26 @@ func (s *Service) CascadeSettings() CascadeSettings {
 			sshPort = n
 		}
 	}
+	entrySSHPort := defaultEntrySSHPort
+	if raw := s.settingLocked(settingEntrySSHPort); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 && n <= 65535 {
+			entrySSHPort = n
+		}
+	}
 	sshKey := s.settingLocked(settingCascadeSSHKey)
 	if sshKey == "" {
 		sshKey = defaultCascadeSSHKey
 	}
 	out := CascadeSettings{
-		EntryHost:  s.entryHostLocked(),
-		TargetHost: s.serverAddressLocked(),
-		Ports:      []int{},
-		SSH:        parseBoolSetting(s.settingLocked(settingCascadeSSH), true),
-		SSHUser:    sshUser,
-		SSHPort:    sshPort,
-		SSHKey:     sshKey,
-		AgentAddr:  relayAgentAddr,
+		EntryHost:    s.entryHostLocked(),
+		EntrySSHPort: entrySSHPort,
+		TargetHost:   s.serverAddressLocked(),
+		Ports:        []int{},
+		SSH:          parseBoolSetting(s.settingLocked(settingCascadeSSH), true),
+		SSHUser:      sshUser,
+		SSHPort:      sshPort,
+		SSHKey:       sshKey,
+		AgentAddr:    relayAgentAddr,
 	}
 	seen := map[int]bool{}
 	all, err := s.enabledInboundsLocked()
@@ -149,6 +165,12 @@ func (s *Service) SaveCascadeSettings(in CascadeInput) error {
 	if in.SSHPort < 1 || in.SSHPort > 65535 {
 		return errors.New("порт SSH должен быть от 1 до 65535")
 	}
+	if in.EntrySSHPort == 0 {
+		in.EntrySSHPort = defaultEntrySSHPort
+	}
+	if in.EntrySSHPort < 1 || in.EntrySSHPort > 65535 {
+		return errors.New("порт SSH входного узла должен быть от 1 до 65535")
+	}
 	in.SSHKey = strings.TrimSpace(in.SSHKey)
 	if in.SSHKey == "" {
 		in.SSHKey = defaultCascadeSSHKey
@@ -175,6 +197,9 @@ func (s *Service) SaveCascadeSettings(in CascadeInput) error {
 		return err
 	}
 	if err := set(settingCascadeSSHPort, strconv.Itoa(in.SSHPort)); err != nil {
+		return err
+	}
+	if err := set(settingEntrySSHPort, strconv.Itoa(in.EntrySSHPort)); err != nil {
 		return err
 	}
 	return set(settingCascadeSSHKey, in.SSHKey)

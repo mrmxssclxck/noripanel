@@ -192,6 +192,7 @@ export type SubscriptionSettings = {
 
 export type CascadeSettings = {
   entry_host: string;
+  entry_ssh_port: number;
   target_host: string;
   ports: number[];
   ssh: boolean;
@@ -205,11 +206,14 @@ export type CascadeSettings = {
 
 export type CascadeInput = {
   entry_host: string;
+  entry_ssh_port: number;
   ssh: boolean;
   ssh_user: string;
   ssh_port: number;
   ssh_key: string;
 };
+
+export type CascadeProvisionInput = CascadeInput & { password: string };
 
 export type UserLink = {
   node_id: number;
@@ -360,6 +364,8 @@ export const api = {
   cascadeSettings: () => request<CascadeSettings>("/api/settings/cascade"),
   saveCascadeSettings: (body: CascadeInput) =>
     request<CascadeSettings>("/api/settings/cascade", { method: "PUT", body }),
+  provisionCascade: (body: CascadeProvisionInput) =>
+    request<CascadeSettings>("/api/settings/cascade/provision", { method: "POST", body }),
 
   certs: () => request<{ certs: Cert[] }>("/api/certs"),
   issueCert: (body: CertInput) => request<{ cert: Cert }>("/api/certs", { method: "POST", body }),

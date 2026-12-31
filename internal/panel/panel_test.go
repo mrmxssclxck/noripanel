@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -1659,6 +1660,43 @@ func TestEnforceDeviceLimits(t *testing.T) {
 	_ = p.enforceDeviceLimitsLocked(ctx, c, nil, now.Add(6*time.Minute))
 	if _, ok := p.deviceKicks[u.ID]; ok {
 		t.Error("kick must expire after cooldown")
+	}
+}
+
+func TestCascadeProvisionHelpers(t *testing.T) {
+	priv, pub, err := generateRelayKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(priv), "OPENSSH PRIVATE KEY") || !strings.HasPrefix(string(pub), "ssh-ed25519 ") {
+		t.Errorf("generated key = %q / %q", priv[:min(len(priv), 40)], pub)
+	}
+	path := filepath.Join(t.TempDir(), "authorized_keys")
+	if err := appendAuthorizedKey(path, string(pub)); err != nil {
+		t.Fatal(err)
+	}
+	if err := appendAuthorizedKey(path, string(pub)); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(data), "ssh-ed25519 ") != 1 {
+		t.Errorf("authorized_keys must contain key once: %q", data)
+	}
+	if st, _ := os.Stat(path); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
+		t.Errorf("authorized_keys mode = %o, want 600", st.Mode().Perm())
+	}
+	p, _ := newTestService(t)
+	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "ru.example", EntrySSHPort: 2222, SSH: true, SSHUser: "root", SSHPort: 22, SSHKey: "/root/.ssh/id_ed25519_relay"}); err != nil {
+		t.Fatal(err)
+	}
+	if cs := p.CascadeSettings(); cs.EntrySSHPort != 2222 {
+		t.Errorf("entry ssh port = %d, want 2222", cs.EntrySSHPort)
+	}
+	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "ru.example", EntrySSHPort: 70000, SSH: true}); err == nil {
+		t.Error("invalid entry ssh port must fail")
 	}
 }
 

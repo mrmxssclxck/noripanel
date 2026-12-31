@@ -286,6 +286,26 @@ func (s *Server) putCascadeSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, s.panel.CascadeSettings())
 }
 
+func (s *Server) provisionCascade(c *gin.Context) {
+	var req panel.CascadeInput
+	if !bindJSON(c, &req) {
+		return
+	}
+	if strings.TrimSpace(req.Password) == "" {
+		badRequest(c, "укажите пароль SSH на RU-сервере")
+		return
+	}
+	if err := s.panel.SaveCascadeSettings(req); err != nil {
+		panelError(c, err)
+		return
+	}
+	if err := s.panel.ProvisionCascade(c.Request.Context(), req.Password); err != nil {
+		panelError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, s.panel.CascadeSettings())
+}
+
 func (s *Server) getPanelHTTPS(c *gin.Context) {
 	domain, _, _, err := s.panel.PanelTLS()
 	if err != nil {

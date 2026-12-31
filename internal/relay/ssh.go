@@ -35,6 +35,11 @@ type sshTransport struct {
 	once   sync.Once
 }
 
+// HostKeyCallback verifies host keys against knownHostsPath and trusts (appends) unknown keys on first use.
+func HostKeyCallback(knownHostsPath string) (ssh.HostKeyCallback, error) {
+	return hostKeyCallback(knownHostsPath)
+}
+
 func hostKeyCallback(knownHostsPath string) (ssh.HostKeyCallback, error) {
 	if err := os.MkdirAll(filepath.Dir(knownHostsPath), 0o700); err != nil {
 		return nil, err
