@@ -105,6 +105,7 @@ export function UsersCard({ tick, onChanged }: Props) {
   const [newGroup, setNewGroup] = useState("");
   const [editing, setEditing] = useState<ClientUser | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
+  const [menuId, setMenuId] = useState<number | null>(null);
 
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults });
   const editForm = useForm<EditValues>({
@@ -492,60 +493,135 @@ export function UsersCard({ tick, onChanged }: Props) {
               ))}
             </div>
             <div className="hidden w-full max-w-full xl:block">
-              <table className="w-full min-w-[760px] text-sm">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Имя</th>
-                    <th className="py-2 pr-3 font-medium">Статус</th>
-                    <th className="py-2 pr-3 font-medium">Трафик</th>
-                    <th className="py-2 pr-3 font-medium">Устройств</th>
-                    <th className="py-2 pr-3 font-medium">Группа</th>
-                    <th className="py-2 pr-3 font-medium">Действует до</th>
-                    <th className="py-2 font-medium"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((u) => (
-                    <tr key={u.id} className="border-b last:border-0">
-                      <td className="py-2 pr-3 font-medium">{u.name}</td>
-                      <td className="py-2 pr-3 whitespace-nowrap">
-                        <span className={u.active ? "text-foreground" : "text-muted-foreground"}>{statusLabel(u)}</span>
-                      </td>
-                      <td className="py-2 pr-3 whitespace-nowrap">
-                        <div>
-                          {formatBytes(u.traffic_used)}
-                          {u.traffic_limit > 0 ? ` / ${formatBytes(u.traffic_limit)}` : " / без лимита"}
-                        </div>
-                        {u.reset_monthly && <div className="text-xs text-muted-foreground">сброс ежемесячно</div>}
-                      </td>
-                      <td className="py-2 pr-3 whitespace-nowrap">
-                        {u.device_limit > 0 ? u.device_limit : "без лимита"}
-                      </td>
-                      <td className="py-2 pr-3 whitespace-nowrap">{groupName(u.group_id)}</td>
-                      <td className="py-2 pr-3 whitespace-nowrap">{u.expire_at ? formatDate(u.expire_at) : "бессрочно"}</td>
-                      <td className="py-2">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <Button size="sm" variant="outline" onClick={() => startEdit(u)}>
-                            Изменить
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={() => openLinks(u)}>
-                            Ссылки
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => resetTraffic(u)}>
-                            Сбросить трафик
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={() => toggle(u)}>
-                            {u.enabled ? "Выключить" : "Включить"}
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => remove(u)}>
-                            Удалить
-                          </Button>
-                        </div>
-                      </td>
+              <div className="rounded-xl border border-white/[0.07]">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-white/[0.07] bg-white/[0.02] text-left text-[11px] tracking-wider text-muted-foreground uppercase">
+                      <th className="py-2.5 pr-3 pl-4 font-medium">Имя</th>
+                      <th className="py-2.5 pr-3 font-medium whitespace-nowrap">Статус</th>
+                      <th className="py-2.5 pr-3 font-medium">Трафик</th>
+                      <th className="py-2.5 pr-3 font-medium whitespace-nowrap">Устройств</th>
+                      <th className="py-2.5 pr-3 font-medium">Группа</th>
+                      <th className="py-2.5 pr-3 font-medium whitespace-nowrap">Действует до</th>
+                      <th className="py-2.5 pr-4 text-right font-medium">Действия</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {list.map((u) => (
+                      <tr
+                        key={u.id}
+                        className="border-b border-white/[0.05] transition-colors last:border-0 hover:bg-white/[0.02]"
+                      >
+                        <td className="max-w-[180px] py-3 pr-3 pl-4 align-middle font-medium break-words">
+                          {u.name}
+                        </td>
+                        <td className="py-3 pr-3 align-middle whitespace-nowrap">
+                          <span
+                            className={
+                              "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium " +
+                              (u.active
+                                ? "border-primary/25 bg-primary/10 text-primary"
+                                : "border-white/10 bg-white/[0.03] text-muted-foreground")
+                            }
+                          >
+                            <span
+                              className={
+                                "size-1.5 rounded-full " + (u.active ? "bg-primary" : "bg-muted-foreground/60")
+                              }
+                            />
+                            {statusLabel(u)}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-3 align-middle whitespace-nowrap tabular-nums">
+                          <div>
+                            {formatBytes(u.traffic_used)}
+                            {u.traffic_limit > 0 ? ` / ${formatBytes(u.traffic_limit)}` : " / без лимита"}
+                          </div>
+                          {u.reset_monthly && <div className="text-xs text-muted-foreground">сброс ежемесячно</div>}
+                        </td>
+                        <td className="py-3 pr-3 align-middle whitespace-nowrap tabular-nums">
+                          {u.device_limit > 0 ? u.device_limit : "без лимита"}
+                        </td>
+                        <td className="py-3 pr-3 align-middle whitespace-nowrap">{groupName(u.group_id)}</td>
+                        <td className="py-3 pr-3 align-middle whitespace-nowrap tabular-nums">
+                          {u.expire_at ? formatDate(u.expire_at) : "бессрочно"}
+                        </td>
+                        <td className="py-3 pr-4 align-middle">
+                          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                            <Button size="sm" variant="outline" onClick={() => startEdit(u)}>
+                              Изменить
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => openLinks(u)}>
+                              Ссылки
+                            </Button>
+                            <div className="relative">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="px-2.5"
+                                aria-label="Другие действия"
+                                aria-haspopup="menu"
+                                aria-expanded={menuId === u.id}
+                                onClick={() => setMenuId(menuId === u.id ? null : u.id)}
+                              >
+                                <span className="text-base leading-none tracking-widest">···</span>
+                              </Button>
+                              {menuId === u.id && (
+                                <>
+                                  <button
+                                    type="button"
+                                    aria-label="Закрыть меню"
+                                    className="fixed inset-0 z-20 cursor-default"
+                                    onClick={() => setMenuId(null)}
+                                  />
+                                  <div
+                                    role="menu"
+                                    className="absolute top-full right-0 z-30 mt-1 w-44 rounded-xl border border-white/10 bg-card/95 p-1 text-left shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
+                                  >
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+                                      onClick={() => {
+                                        setMenuId(null);
+                                        resetTraffic(u);
+                                      }}
+                                    >
+                                      Сбросить трафик
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+                                      onClick={() => {
+                                        setMenuId(null);
+                                        toggle(u);
+                                      }}
+                                    >
+                                      {u.enabled ? "Выключить" : "Включить"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      className="flex w-full items-center rounded-lg px-2.5 py-2 text-sm text-destructive transition-colors hover:bg-destructive/10"
+                                      onClick={() => {
+                                        setMenuId(null);
+                                        remove(u);
+                                      }}
+                                    >
+                                      Удалить
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </>
         )}
