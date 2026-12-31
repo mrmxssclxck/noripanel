@@ -19,6 +19,7 @@ import { CdnCard } from "@/components/cdn-card";
 import { TelegramCard } from "@/components/telegram-card";
 import { SystemCard } from "@/components/system-card";
 import { ChecksCard } from "@/components/checks-card";
+import { StubCard } from "@/components/stub-card";
 
 function formatUptime(total: number) {
   const d = Math.floor(total / 86400);
@@ -286,7 +287,7 @@ type DashboardProps = {
   onLogout: () => void;
 };
 
-type Section = "dashboard" | "inbounds" | "cascade" | "cdn" | "users";
+type Section = "dashboard" | "inbounds" | "cascade" | "cdn" | "stub" | "users";
 
 const NAV_ITEMS: { id: Section; label: string; hint: string; title: string; description: string }[] = [
   {
@@ -316,6 +317,13 @@ const NAV_ITEMS: { id: Section; label: string; hint: string; title: string; desc
     hint: "XHTTP + TLS",
     title: "CDN",
     description: "VLESS + XHTTP + TLS за Cloudflare и управление TLS-сертификатами.",
+  },
+  {
+    id: "stub",
+    label: "Заглушка сайта",
+    hint: "Корень домена",
+    title: "Заглушка сайта",
+    description: "HTML-страница, которая отдаётся по корню домена вместо панели.",
   },
   {
     id: "users",
@@ -458,6 +466,12 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <CdnCard tick={tick} onChanged={changed} />
                 <CertsCard tick={tick} onChanged={changed} />
+              </div>
+            )}
+
+            {section === "stub" && (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <StubCard tick={tick} onChanged={changed} />
               </div>
             )}
 

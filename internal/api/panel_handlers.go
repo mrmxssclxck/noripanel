@@ -231,6 +231,24 @@ func (s *Server) putRoutingSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, s.panel.GetRoutingSettings())
 }
 
+func (s *Server) getStubSettings(c *gin.Context) {
+	c.JSON(http.StatusOK, s.panel.GetStubSettings())
+}
+
+func (s *Server) putStubSettings(c *gin.Context) {
+	var req struct {
+		HTML string `json:"html"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	if err := s.panel.SaveStubHTML(req.HTML); err != nil {
+		panelError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, s.panel.GetStubSettings())
+}
+
 func (s *Server) getSubSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, s.panel.SubscriptionSettings())
 }

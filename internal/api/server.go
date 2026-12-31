@@ -79,6 +79,8 @@ func New(d *sql.DB, a *auth.Service, p *panel.Service) *gin.Engine {
 	authed.PUT("/settings/cascade", s.putCascadeSettings)
 	authed.GET("/settings/routing", s.getRoutingSettings)
 	authed.PUT("/settings/routing", s.putRoutingSettings)
+	authed.GET("/settings/stub", s.getStubSettings)
+	authed.PUT("/settings/stub", s.putStubSettings)
 	authed.GET("/settings/telegram", s.getTelegramSettings)
 	authed.PUT("/settings/telegram", s.putTelegramSettings)
 	authed.POST("/settings/telegram/test", s.testTelegram)
@@ -513,8 +515,8 @@ func (s *Server) serveStatic(r *gin.Engine, panelBase string) {
 		}
 		// Root domain behaves like a plain static website.
 		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
-			c.Header("Cache-Control", "public, max-age=300")
-			c.Data(http.StatusOK, "text/html; charset=utf-8", web.Stub)
+			c.Header("Cache-Control", "no-store")
+			c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(s.panel.StubHTML()))
 			return
 		}
 		http.NotFound(c.Writer, c.Request)

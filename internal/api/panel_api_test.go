@@ -307,6 +307,40 @@ func TestPanelEndpointsBasic(t *testing.T) {
 		t.Errorf("ads without geo files = %d, want 400", rec.Code)
 	}
 
+	// Root site stub: default, custom HTML and reset.
+	type stubResp struct {
+		HTML   string `json:"html"`
+		Custom bool   `json:"custom"`
+	}
+	rec = do(t, h, http.MethodGet, "/api/settings/stub", nil, "", cookie)
+	stub := decode[stubResp](t, rec)
+	if rec.Code != http.StatusOK || stub.Custom || !strings.Contains(stub.HTML, "Nori Digital") {
+		t.Errorf("default stub = %d custom=%v html=%.80q", rec.Code, stub.Custom, stub.HTML)
+	}
+	customHTML := "<!doctype html><html><body><h1>CUSTOM-STUB-42</h1></body></html>"
+	rec = do(t, h, http.MethodPut, "/api/settings/stub", map[string]any{"html": customHTML}, "", cookie)
+	stub = decode[stubResp](t, rec)
+	if rec.Code != http.StatusOK || !stub.Custom || stub.HTML != customHTML {
+		t.Errorf("save stub = %d custom=%v html=%.80q", rec.Code, stub.Custom, stub.HTML)
+	}
+	root := do(t, h, http.MethodGet, "/", nil, "")
+	if root.Code != http.StatusOK || !strings.Contains(root.Body.String(), "CUSTOM-STUB-42") {
+		t.Errorf("root custom stub = %d body=%.120q", root.Code, root.Body.String())
+	}
+	rec = do(t, h, http.MethodPut, "/api/settings/stub", map[string]any{"html": "   "}, "", cookie)
+	stub = decode[stubResp](t, rec)
+	if rec.Code != http.StatusOK || stub.Custom || !strings.Contains(stub.HTML, "Nori Digital") {
+		t.Errorf("reset stub = %d custom=%v", rec.Code, stub.Custom)
+	}
+	root = do(t, h, http.MethodGet, "/", nil, "")
+	if root.Code != http.StatusOK || !strings.Contains(root.Body.String(), "Nori Digital") || strings.Contains(root.Body.String(), "CUSTOM-STUB-42") {
+		t.Errorf("root reset stub = %d body=%.120q", root.Code, root.Body.String())
+	}
+	rec = do(t, h, http.MethodPut, "/api/settings/stub", map[string]any{"html": strings.Repeat("a", (512<<10)+1)}, "", cookie)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("oversized stub = %d, want 400", rec.Code)
+	}
+
 	// Diagnostics checks: history and run (no enabled inbounds -> empty list).
 	if rec := do(t, h, http.MethodGet, "/api/checks", nil, "", cookie); rec.Code != http.StatusOK {
 		t.Errorf("get checks = %d", rec.Code)

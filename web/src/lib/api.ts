@@ -302,6 +302,9 @@ export const api = {
       method: "PUT",
       body,
     }),
+  stubSettings: () => request<{ html: string; custom: boolean }>("/api/settings/stub"),
+  saveStubSettings: (html: string) =>
+    request<{ html: string; custom: boolean }>("/api/settings/stub", { method: "PUT", body: { html } }),
   groups: () => request<{ groups: Group[] }>("/api/groups"),
   createGroup: (name: string, description = "") =>
     request<{ group: Group }>("/api/groups", { method: "POST", body: { name, description } }),
