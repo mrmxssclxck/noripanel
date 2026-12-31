@@ -251,7 +251,9 @@ type RequestOptions = {
 
 function apiUrl(path: string): string {
   if (!path.startsWith("/api/")) return path;
-  const base = document.baseURI.replace(/\/$/, "");
+  // Derive the base from location.pathname (never document.baseURI): the dashboard
+  // stores navigation sections in location.hash, and baseURI would include "#section".
+  const base = window.location.pathname.replace(/\/$/, "");
   return `${base}${path}`;
 }
 
