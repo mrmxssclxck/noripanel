@@ -291,6 +291,7 @@ func (s *Service) CreateInbound(ctx context.Context, in InboundInput) (*InboundV
 	if err != nil {
 		return nil, err
 	}
+	syncInboundFirewall(*ib)
 	v := ToInboundView(*ib)
 	return &v, nil
 }
@@ -341,6 +342,12 @@ func (s *Service) UpdateInbound(ctx context.Context, id int64, upd InboundUpdate
 	if err != nil {
 		return nil, err
 	}
+	if old.Port != next.Port {
+		oldTCPUDP := *old
+		oldTCPUDP.Enabled = false
+		syncInboundFirewall(oldTCPUDP)
+	}
+	syncInboundFirewall(*ib)
 	v := ToInboundView(*ib)
 	return &v, nil
 }
@@ -363,6 +370,9 @@ func (s *Service) DeleteInbound(ctx context.Context, id int64) error {
 		_ = s.applyXrayLocked(ctx)
 		return err
 	}
+	closed := *old
+	closed.Enabled = false
+	syncInboundFirewall(closed)
 	return nil
 }
 
