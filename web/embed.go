@@ -4,3 +4,6 @@ import "embed"
 
 //go:embed all:dist
 var Dist embed.FS
+
+//go:embed stub/index.html
+var Stub []byte

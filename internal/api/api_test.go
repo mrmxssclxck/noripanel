@@ -18,6 +18,11 @@ import (
 	"nori/internal/panel"
 )
 
+const (
+	testPanelSlug = "testpanel"
+	testPanelBase = "/panel/" + testPanelSlug
+)
+
 func newTestEnv(t *testing.T) (http.Handler, *auth.Service, *panel.Service, string) {
 	t.Helper()
 	d, err := db.Open(filepath.Join(t.TempDir(), "nori.db"))
@@ -25,6 +30,9 @@ func newTestEnv(t *testing.T) (http.Handler, *auth.Service, *panel.Service, stri
 		t.Fatalf("open db: %v", err)
 	}
 	t.Cleanup(func() { d.Close() })
+	if _, err := d.Exec(`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, panel.SettingPanelSlug, testPanelSlug); err != nil {
+		t.Fatalf("set panel slug: %v", err)
+	}
 	a, err := auth.New(d)
 	if err != nil {
 		t.Fatalf("new auth: %v", err)
@@ -41,6 +49,9 @@ func newTestEnv(t *testing.T) (http.Handler, *auth.Service, *panel.Service, stri
 
 func do(t *testing.T, h http.Handler, method, path string, body any, token string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	t.Helper()
+	if strings.HasPrefix(path, "/api") {
+		path = testPanelBase + path
+	}
 	var reader io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -264,7 +275,7 @@ func TestSecurityHardening(t *testing.T) {
 		t.Errorf("missing security headers: %v", rec.Header())
 	}
 	rec = do(t, h, http.MethodGet, "/api/health", nil, "")
-	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+	req := httptest.NewRequest(http.MethodGet, testPanelBase+"/api/health", nil)
 	req.Header.Set("X-Forwarded-Proto", "https")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -273,14 +284,14 @@ func TestSecurityHardening(t *testing.T) {
 	}
 
 	// Cross-origin state-changing requests are rejected.
-	req = httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	req = httptest.NewRequest(http.MethodPost, testPanelBase+"/api/auth/logout", nil)
 	req.Header.Set("Origin", "https://evil.example")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("cross-origin POST = %d, want 403", rec.Code)
 	}
-	req = httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	req = httptest.NewRequest(http.MethodPost, testPanelBase+"/api/auth/logout", nil)
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -290,7 +301,7 @@ func TestSecurityHardening(t *testing.T) {
 
 	// Oversized JSON bodies are rejected.
 	big := bytes.Repeat([]byte("a"), int(maxAPIBody)+10)
-	req = httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewReader(big))
+	req = httptest.NewRequest(http.MethodPost, testPanelBase+"/api/auth/login", bytes.NewReader(big))
 	req.Header.Set("Content-Type", "application/json")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -304,7 +315,7 @@ func TestSecurityHardening(t *testing.T) {
 			t.Fatalf("bad login %d = %d, want 401", i, rec.Code)
 		}
 	}
-	req = httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{"username":"admin","password":"`+password+`"}`))
+	req = httptest.NewRequest(http.MethodPost, testPanelBase+"/api/auth/login", strings.NewReader(`{"username":"admin","password":"`+password+`"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Forwarded-For", "203.0.113.77")
 	rec = httptest.NewRecorder()
@@ -338,17 +349,49 @@ func TestSecurityHardening(t *testing.T) {
 func TestStaticServing(t *testing.T) {
 	h, _, _, _ := newTestEnv(t)
 
+	// Root domain serves a decoy site, not the panel.
 	rec := do(t, h, http.MethodGet, "/", nil, "")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<title>NoriPanel</title>") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Nori Digital") || strings.Contains(rec.Body.String(), "<title>NoriPanel</title>") {
 		t.Errorf("GET / = %d, body=%q", rec.Code, rec.Body.String())
 	}
-	// SPA fallback for client-side routes.
+	// Unknown site paths also fall back to the decoy site.
 	rec = do(t, h, http.MethodGet, "/some/client/route", nil, "")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<title>NoriPanel</title>") {
-		t.Errorf("SPA fallback = %d", rec.Code)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Nori Digital") {
+		t.Errorf("decoy fallback = %d", rec.Code)
+	}
+
+	// The panel lives under the secret path with SPA assets relative to it.
+	rec = do(t, h, http.MethodGet, testPanelBase+"/", nil, "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<title>NoriPanel</title>") || !strings.Contains(rec.Body.String(), `src="./assets/`) {
+		t.Errorf("panel index = %d, body=%q", rec.Code, rec.Body.String())
+	}
+	rec = do(t, h, http.MethodGet, testPanelBase, nil, "")
+	if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != testPanelBase+"/" {
+		t.Errorf("panel redirect = %d, location=%q", rec.Code, rec.Header().Get("Location"))
+	}
+	// Wrong code and unknown panel files must look like 404.
+	rec = do(t, h, http.MethodGet, "/panel/wrong-code/", nil, "")
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("wrong panel code = %d, want 404", rec.Code)
+	}
+	rec = do(t, h, http.MethodGet, testPanelBase+"/assets/missing.js", nil, "")
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("missing panel asset = %d, want 404", rec.Code)
 	}
 	rec = do(t, h, http.MethodGet, "/api/unknown", nil, "")
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("unknown API route = %d, want 404", rec.Code)
+	}
+	// The old non-secret /api prefix must not exist.
+	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("public /api/health = %d, want 404", rec.Code)
+	}
+	// The secret panel API must be hidden from the decoy site.
+	rec = do(t, h, http.MethodGet, testPanelBase+"/api/health", nil, "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ok":true`) {
+		t.Errorf("panel API health = %d, body=%q", rec.Code, rec.Body.String())
 	}
 }

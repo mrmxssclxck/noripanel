@@ -1279,7 +1279,8 @@ func TestMonthlyTrafficReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prev := time.Now().AddDate(0, -1, 0)
+	prevNow := time.Now()
+	prev := time.Date(prevNow.Year(), prevNow.Month(), 1, 0, 0, 0, 0, prevNow.Location()).AddDate(0, -1, 0)
 	if _, err := db.Exec(`UPDATE users SET traffic_used = 500, traffic_reset_at = ? WHERE id = ?`, ts(prev), u.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -1644,5 +1645,33 @@ func TestEnforceDeviceLimits(t *testing.T) {
 	_ = p.enforceDeviceLimitsLocked(ctx, c, nil, now.Add(6*time.Minute))
 	if _, ok := p.deviceKicks[u.ID]; ok {
 		t.Error("kick must expire after cooldown")
+	}
+}
+
+func TestPanelSlug(t *testing.T) {
+	p, _ := newTestService(t)
+	slug := p.PanelSlug()
+	if !validPanelSlug(slug) || len(slug) < 16 {
+		t.Fatalf("generated panel slug = %q", slug)
+	}
+	if again := p.PanelSlug(); again != slug {
+		t.Errorf("panel slug must be persistent: %q != %q", again, slug)
+	}
+	if _, err := p.SetPanelSlug("short"); err == nil {
+		t.Error("too short panel slug must be rejected")
+	}
+	if _, err := p.SetPanelSlug("bad/slug"); err == nil {
+		t.Error("panel slug with slash must be rejected")
+	}
+	custom, err := p.SetPanelSlug("my-secret_code123")
+	if err != nil || custom != "my-secret_code123" || p.PanelSlug() != custom {
+		t.Fatalf("set panel slug = %q, err=%v", custom, err)
+	}
+	rotated, err := p.RotatePanelSlug()
+	if err != nil || !validPanelSlug(rotated) || rotated == custom {
+		t.Fatalf("rotated panel slug = %q, err=%v", rotated, err)
+	}
+	if p.PanelSlug() != rotated {
+		t.Error("rotated slug must persist")
 	}
 }

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Nori Digital — инженерная разработка, облачная инфраструктура и техническая поддержка." />
+    <title>Nori Digital — инженерные решения и инфраструктура</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f5f7fa;
+        --card: #ffffff;
+        --ink: #17212b;
+        --muted: #5b6775;
+        --accent: #1f6feb;
+        --line: #dfe5ec;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+      }
+      .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+      header { padding: 28px 0; border-bottom: 1px solid var(--line); background: rgba(255,255,255,0.75); }
+      header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .brand { font-weight: 700; font-size: 20px; letter-spacing: -0.02em; }
+      nav { display: flex; gap: 22px; font-size: 14px; }
+      nav a { color: var(--muted); text-decoration: none; }
+      nav a:hover { color: var(--accent); }
+      .hero { padding: 84px 0 64px; }
+      .hero h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.1; margin: 0 0 18px; letter-spacing: -0.03em; }
+      .hero p { max-width: 640px; font-size: 18px; color: var(--muted); margin: 0 0 28px; }
+      .btn {
+        display: inline-block; padding: 12px 22px; border-radius: 10px; text-decoration: none;
+        background: var(--accent); color: #fff; font-weight: 600; font-size: 15px;
+      }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; padding-bottom: 64px; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+      .card h3 { margin: 0 0 8px; font-size: 17px; }
+      .card p { margin: 0; color: var(--muted); font-size: 14px; }
+      footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: 13px; }
+      footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="brand">Nori Digital</div>
+        <nav>
+          <a href="/">Главная</a>
+          <a href="/#services">Услуги</a>
+          <a href="/#about">О компании</a>
+          <a href="/#contacts">Контакты</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="wrap">
+          <h1>Инженерные решения для вашей инфраструктуры</h1>
+          <p>
+            Проектируем и сопровождаем облачные сервисы, корпоративные сети и веб-приложения.
+            Берём на себя архитектуру, автоматизацию и мониторинг — чтобы вы занимались бизнесом.
+          </p>
+          <a class="btn" href="/#contacts">Обсудить проект</a>
+        </div>
+      </section>
+
+      <section id="services" class="wrap">
+        <div class="grid">
+          <article class="card">
+            <h3>Облачная инфраструктура</h3>
+            <p>Развёртывание, миграция и поддержка серверов, сетей и отказоустойчивых сервисов.</p>
+          </article>
+          <article class="card">
+            <h3>Веб-разработка</h3>
+            <p>Личные кабинеты, внутренние панели управления и интеграции с внешними системами.</p>
+          </article>
+          <article class="card">
+            <h3>Мониторинг и безопасность</h3>
+            <p>Наблюдаемость, резервное копирование, аудит конфигураций и плановое обслуживание.</p>
+          </article>
+          <article class="card">
+            <h3>Техническая поддержка</h3>
+            <p>Оперативное сопровождение проектов и консультации по развитию инфраструктуры.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="about" class="wrap" style="padding-bottom: 56px;">
+        <h2 style="font-size: 26px; margin: 0 0 12px; letter-spacing: -0.02em;">О компании</h2>
+        <p style="max-width: 760px; color: var(--muted); margin: 0;">
+          Nori Digital — небольшая инженерная команда. Работаем с проектами любого масштаба:
+          от запуска первого сервера до сопровождения распределённой инфраструктуры.
+          Ценим аккуратные решения, прозрачные сроки и понятную документацию.
+        </p>
+      </section>
+
+      <section id="contacts" class="wrap" style="padding-bottom: 72px;">
+        <h2 style="font-size: 26px; margin: 0 0 12px; letter-spacing: -0.02em;">Контакты</h2>
+        <p style="color: var(--muted); margin: 0;">
+          Почта: <a href="mailto:hello@example.com" style="color: var(--accent);">hello@example.com</a><br />
+          Рабочие дни: пн–пт, 10:00–19:00 (МСК)
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>© 2026 Nori Digital</span>
+        <span>Все права защищены</span>
+      </div>
+    </footer>
+  </body>
+</html>

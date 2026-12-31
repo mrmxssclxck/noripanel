@@ -27,23 +27,25 @@ import (
 const sessionCookie = "nori_session"
 
 type Server struct {
-	auth    *auth.Service
-	panel   *panel.Service
-	db      *sql.DB
-	started time.Time
-	limiter *failureLimiter
+	auth      *auth.Service
+	panel     *panel.Service
+	db        *sql.DB
+	started   time.Time
+	limiter   *failureLimiter
+	panelBase string // secret admin panel base path, e.g. /panel/<slug>
 }
 
 func New(d *sql.DB, a *auth.Service, p *panel.Service) *gin.Engine {
-	s := &Server{auth: a, panel: p, db: d, started: time.Now(), limiter: newFailureLimiter(10, 5*time.Minute, time.Now)}
+	panelBase := "/panel/" + p.PanelSlug()
+	s := &Server{auth: a, panel: p, db: d, started: time.Now(), limiter: newFailureLimiter(10, 5*time.Minute, time.Now), panelBase: panelBase}
 
 	r := gin.New()
 	// Never trust X-Forwarded-For from clients: otherwise the login/2FA rate limiter can be bypassed.
 	_ = r.SetTrustedProxies(nil)
 	r.Use(gin.Recovery())
-	r.Use(securityMiddleware())
+	r.Use(securityMiddleware(panelBase))
 
-	api := r.Group("/api")
+	api := r.Group(panelBase + "/api")
 	api.GET("/health", s.health)
 	api.POST("/auth/login", s.login)
 	api.POST("/auth/2fa", s.twoFactor)
@@ -97,7 +99,7 @@ func New(d *sql.DB, a *auth.Service, p *panel.Service) *gin.Engine {
 	authed.POST("/https", s.setPanelHTTPS)
 	authed.DELETE("/https", s.disablePanelHTTPS)
 
-	s.serveStatic(r)
+	s.serveStatic(r, panelBase)
 	return r
 }
 
@@ -105,7 +107,8 @@ const maxAPIBody = 1 << 20
 
 // securityMiddleware adds hardening headers, caps JSON request bodies, disables API caching,
 // and blocks cross-origin state-changing requests (CSRF defense in depth alongside SameSite=Lax).
-func securityMiddleware() gin.HandlerFunc {
+func securityMiddleware(panelBase string) gin.HandlerFunc {
+	apiBase := panelBase + "/api"
 	return func(c *gin.Context) {
 		c.Header("X-Content-Type-Options", "nosniff")
 		c.Header("X-Frame-Options", "DENY")
@@ -116,10 +119,10 @@ func securityMiddleware() gin.HandlerFunc {
 			c.Header("Strict-Transport-Security", "max-age=31536000")
 		}
 		p := c.Request.URL.Path
-		if p == "/api" || strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/sub/") {
+		if p == apiBase || strings.HasPrefix(p, apiBase+"/") || strings.HasPrefix(p, "/sub/") {
 			c.Header("Cache-Control", "no-store")
 		}
-		if strings.HasPrefix(p, "/api/") {
+		if p == apiBase || strings.HasPrefix(p, apiBase+"/") {
 			if c.Request.ContentLength > maxAPIBody {
 				c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, gin.H{"error": "слишком большой запрос"})
 				return
@@ -251,7 +254,7 @@ func (s *Server) issueSession(c *gin.Context, a *models.Admin) {
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    tok,
-		Path:     "/",
+		Path:     s.panelBase,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 		Secure:   secure,
@@ -352,7 +355,7 @@ func (s *Server) logout(c *gin.Context) {
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    "",
-		Path:     "/",
+		Path:     s.panelBase,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 		Secure:   secure,
@@ -451,30 +454,69 @@ func (s *Server) status(c *gin.Context) {
 	})
 }
 
-func (s *Server) serveStatic(r *gin.Engine) {
+func (s *Server) serveStatic(r *gin.Engine, panelBase string) {
 	dist, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
 		panic(err)
 	}
 	files := http.FileServer(http.FS(dist))
+	serveIndex := func(c *gin.Context) {
+		index, err := fs.ReadFile(dist, "index.html")
+		if err != nil {
+			serverError(c)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.Data(http.StatusOK, "text/html; charset=utf-8", index)
+	}
+	// The admin SPA lives only under /panel/<secret>/ so the root domain can serve a decoy site.
+	r.GET(panelBase, func(c *gin.Context) {
+		c.Redirect(http.StatusMovedPermanently, panelBase+"/")
+	})
+	r.GET(panelBase+"/", serveIndex)
 	r.NoRoute(func(c *gin.Context) {
 		p := c.Request.URL.Path
+		// Hide even the existence of the old API and wrong panel paths.
 		if p == "/api" || strings.HasPrefix(p, "/api/") {
 			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 			return
 		}
-		clean := strings.TrimPrefix(path.Clean(p), "/")
-		if clean != "" && clean != "." {
-			if f, err := dist.Open(clean); err == nil {
-				st, statErr := f.Stat()
-				f.Close()
-				if statErr == nil && !st.IsDir() {
-					files.ServeHTTP(c.Writer, c.Request)
-					return
-				}
+		if strings.HasPrefix(p, panelBase+"/") {
+			rel := strings.TrimPrefix(p, panelBase+"/")
+			clean := path.Clean(rel)
+			if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+				http.NotFound(c.Writer, c.Request)
+				return
 			}
+			f, err := dist.Open(clean)
+			if err != nil {
+				http.NotFound(c.Writer, c.Request)
+				return
+			}
+			st, statErr := f.Stat()
+			f.Close()
+			if statErr != nil || st.IsDir() {
+				http.NotFound(c.Writer, c.Request)
+				return
+			}
+			if strings.HasPrefix(clean, "assets/") {
+				c.Header("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			req := c.Request.Clone(c.Request.Context())
+			req.URL.Path = "/" + clean
+			files.ServeHTTP(c.Writer, req)
+			return
 		}
-		c.Request.URL.Path = "/"
-		files.ServeHTTP(c.Writer, c.Request)
+		if p == "/panel" || strings.HasPrefix(p, "/panel/") {
+			http.NotFound(c.Writer, c.Request)
+			return
+		}
+		// Root domain behaves like a plain static website.
+		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
+			c.Header("Cache-Control", "public, max-age=300")
+			c.Data(http.StatusOK, "text/html; charset=utf-8", web.Stub)
+			return
+		}
+		http.NotFound(c.Writer, c.Request)
 	})
 }

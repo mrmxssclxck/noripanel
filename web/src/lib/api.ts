@@ -249,11 +249,17 @@ type RequestOptions = {
   token?: string;
 };
 
+function apiUrl(path: string): string {
+  if (!path.startsWith("/api/")) return path;
+  const base = document.baseURI.replace(/\/$/, "");
+  return `${base}${path}`;
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.token) headers["Authorization"] = `Bearer ${options.token}`;
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method: options.method ?? "GET",
     headers,
     credentials: "include",

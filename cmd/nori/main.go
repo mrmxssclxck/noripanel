@@ -66,6 +66,8 @@ func main() {
 		err = runCert(args)
 	case "https":
 		err = runHTTPS(args)
+	case "panel":
+		err = runPanel(args)
 	case "relay":
 		err = runRelay(args)
 	case "relay-agent":
@@ -117,6 +119,8 @@ func printHelp() {
                                     или самоподписанные
   https [status|enable <домен|IP>|disable]
                                     HTTPS самой веб-панели с выбранным сертификатом
+  panel [url|set <код>|reset]
+                                    секретный адрес панели /panel/<код>/ (после set/reset перезапустите nori)
   inbound [list|add ...|remove <id>|enable <id>|disable <id>]
                                     инбаунды Xray (vless-reality, vless-xhttp-reality,
                                     vless-ws-tls, shadowsocks-2022)
@@ -156,6 +160,40 @@ func openPanel() (*sql.DB, *panel.Service, error) {
 		return nil, nil, err
 	}
 	return d, panel.NewDefault(d), nil
+}
+
+func runPanel(args []string) error {
+	action := "url"
+	if len(args) > 0 && args[0] != "" {
+		action = args[0]
+	}
+	d, p, err := openPanel()
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	switch action {
+	case "url", "status":
+		fmt.Println("/panel/" + p.PanelSlug() + "/")
+	case "set":
+		if len(args) < 2 {
+			return errors.New("укажите код: nori panel set <код>")
+		}
+		slug, err := p.SetPanelSlug(args[1])
+		if err != nil {
+			return err
+		}
+		fmt.Printf("/panel/%s/\nПерезапустите службу: systemctl restart nori\n", slug)
+	case "reset":
+		slug, err := p.RotatePanelSlug()
+		if err != nil {
+			return err
+		}
+		fmt.Printf("/panel/%s/\nПерезапустите службу: systemctl restart nori\n", slug)
+	default:
+		return errors.New("использование: nori panel [url|set <код>|reset]")
+	}
+	return nil
 }
 
 func cmdServe(args []string) error {
