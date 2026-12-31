@@ -822,7 +822,7 @@ func TestSubscriptionCountryFlag(t *testing.T) {
 		t.Fatalf("flagEmoji(r1) = %q, want empty", got)
 	}
 	ctx := context.Background()
-	p, d := newTestService(t)
+	p, _ := newTestService(t)
 	installFakeXray(t, p)
 	if _, err := p.CreateInbound(ctx, InboundInput{Name: "Reality", Protocol: xray.ProtocolVLESSReality, Port: 8443}); err != nil {
 		t.Fatal(err)
@@ -845,8 +845,14 @@ func TestSubscriptionCountryFlag(t *testing.T) {
 		t.Errorf("unexpected flag without country setting:\n%s", res.Body)
 	}
 
-	if _, err := d.Exec(`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, SettingServerCountry, "fi"); err != nil {
+	if err := p.SaveServerCountry("x1"); err == nil {
+		t.Error("invalid country code must fail")
+	}
+	if err := p.SaveServerCountry("FI"); err != nil {
 		t.Fatal(err)
+	}
+	if got := p.SubscriptionSettings(); got.CountryCode != "fi" || got.CountryFlag != "🇫🇮" {
+		t.Errorf("subscription settings country = %+v", got)
 	}
 	for _, format := range []string{sub.FormatClash, sub.FormatSingBox, sub.FormatXray} {
 		res, _, err := p.Subscription(full.Token, format, "127.0.0.1")
@@ -874,6 +880,17 @@ func TestSubscriptionCountryFlag(t *testing.T) {
 	}
 	if len(links.Links) == 0 || links.Links[0].Name != "🇫🇮 Reality" {
 		t.Errorf("UserLinks names = %+v", links.Links)
+	}
+	// Manual override replaces the flag in subscriptions.
+	if err := p.SaveServerCountry("de"); err != nil {
+		t.Fatal(err)
+	}
+	res, _, err = p.Subscription(full.Token, sub.FormatClash, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(res.Body), "🇩🇪 Reality") || strings.Contains(string(res.Body), "🇫🇮") {
+		t.Errorf("country override not applied:\n%s", res.Body)
 	}
 }
 

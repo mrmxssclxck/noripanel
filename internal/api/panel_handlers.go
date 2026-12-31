@@ -266,7 +266,8 @@ func (s *Server) getSubSettings(c *gin.Context) {
 
 func (s *Server) putSubSettings(c *gin.Context) {
 	var req struct {
-		ServerAddress string `json:"server_address"`
+		ServerAddress string  `json:"server_address"`
+		CountryCode   *string `json:"country_code"`
 	}
 	if !bindJSON(c, &req) {
 		return
@@ -274,6 +275,12 @@ func (s *Server) putSubSettings(c *gin.Context) {
 	if err := s.panel.SaveSubscriptionSettings(req.ServerAddress); err != nil {
 		panelError(c, err)
 		return
+	}
+	if req.CountryCode != nil {
+		if err := s.panel.SaveServerCountry(*req.CountryCode); err != nil {
+			panelError(c, err)
+			return
+		}
 	}
 	c.JSON(http.StatusOK, s.panel.SubscriptionSettings())
 }

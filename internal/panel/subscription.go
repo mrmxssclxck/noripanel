@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"database/sql"
 	"encoding/base64"
 	"errors"
@@ -26,6 +27,8 @@ var (
 
 type SubscriptionSettings struct {
 	ServerAddress string `json:"server_address"`
+	CountryCode   string `json:"country_code"`
+	CountryFlag   string `json:"country_flag"`
 }
 
 func validateServerAddress(addr string) error {
@@ -50,7 +53,32 @@ func (s *Service) serverAddressLocked() string {
 func (s *Service) SubscriptionSettings() SubscriptionSettings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return SubscriptionSettings{ServerAddress: s.serverAddressLocked()}
+	code := s.serverCountryLocked()
+	return SubscriptionSettings{
+		ServerAddress: s.serverAddressLocked(),
+		CountryCode:   code,
+		CountryFlag:   flagEmoji(code),
+	}
+}
+
+// SaveServerCountry sets the country code used for the flag prefix in subscription node names.
+// An empty code clears the override and triggers automatic detection from the public IP.
+func (s *Service) SaveServerCountry(code string) error {
+	code = strings.ToLower(strings.TrimSpace(code))
+	if code != "" && !geoCodeRe.MatchString(code) {
+		return errors.New("код страны должен состоять из двух латинских букв (например, fi)")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if code == "" {
+		if _, err := s.db.Exec(`DELETE FROM settings WHERE key = ?`, SettingServerCountry); err != nil {
+			return err
+		}
+		go s.EnsureServerCountry(context.Background())
+		return nil
+	}
+	_, err := s.db.Exec(`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, SettingServerCountry, code)
+	return err
 }
 
 func (s *Service) SaveSubscriptionSettings(addr string) error {

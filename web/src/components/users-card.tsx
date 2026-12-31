@@ -96,6 +96,8 @@ export function UsersCard({ tick, onChanged }: Props) {
   const [links, setLinks] = useState<UserLinksView | null>(null);
   const [linksError, setLinksError] = useState("");
   const [subAddress, setSubAddress] = useState("");
+  const [subCountry, setSubCountry] = useState("");
+  const [subFlag, setSubFlag] = useState("");
   const [subBusy, setSubBusy] = useState(false);
   const [subNotice, setSubNotice] = useState("");
   const [copied, setCopied] = useState("");
@@ -141,7 +143,11 @@ export function UsersCard({ tick, onChanged }: Props) {
       .catch((err) => setError(errorMessage(err)));
     api
       .subscriptionSettings()
-      .then((s) => setSubAddress(s.server_address))
+      .then((s) => {
+        setSubAddress(s.server_address);
+        setSubCountry(s.country_code || "");
+        setSubFlag(s.country_flag || "");
+      })
       .catch(() => {});
     api
       .groups()
@@ -288,6 +294,26 @@ export function UsersCard({ tick, onChanged }: Props) {
       setLinks(await api.userLinks(u.id));
     } catch (err) {
       setLinksError(errorMessage(err));
+    }
+  };
+
+  const saveCountryFlag = async () => {
+    setSubBusy(true);
+    setSubNotice("");
+    setError("");
+    try {
+      const res = await api.saveSubscriptionSettings(subAddress.trim(), subCountry.trim().toLowerCase());
+      setSubCountry(res.country_code || "");
+      setSubFlag(res.country_flag || "");
+      setSubNotice(
+        res.country_code
+          ? `Флаг сохранён: ${res.country_flag} — узлы в подписке будут вида «${res.country_flag} Имя узла».`
+          : "Код страны очищен — флаг будет определён автоматически по IP сервера.",
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSubBusy(false);
     }
   };
 
@@ -755,6 +781,33 @@ export function UsersCard({ tick, onChanged }: Props) {
               <AlertDescription className="text-foreground">{subNotice}</AlertDescription>
             </Alert>
           )}
+        </div>
+
+        <div className="space-y-3 rounded-lg border p-4">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <span>Флаг страны в подписке</span>
+            {subFlag && <span className="text-base leading-none">{subFlag}</span>}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Emoji-флаг добавляется к названиям узлов в Happ, Hiddify, Clash и других клиентах. Укажите код страны
+            (две латинские буквы, например <code>fi</code> — Финляндия, <code>ru</code> — Россия,{" "}
+            <code>de</code> — Германия). Оставьте пустым, чтобы определять страну автоматически по IP сервера.
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-full space-y-2 sm:w-40">
+              <Label htmlFor="sub-country">Код страны</Label>
+              <Input
+                id="sub-country"
+                placeholder="авто"
+                maxLength={2}
+                value={subCountry}
+                onChange={(e) => setSubCountry(e.target.value.replace(/[^a-zA-Z]/g, "").toLowerCase())}
+              />
+            </div>
+            <Button type="button" variant="outline" onClick={saveCountryFlag} disabled={subBusy}>
+              {subBusy ? "Сохранение…" : "Сохранить флаг"}
+            </Button>
+          </div>
         </div>
 
         <div className="space-y-3 rounded-lg border p-4">

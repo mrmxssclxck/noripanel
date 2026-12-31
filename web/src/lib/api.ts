@@ -188,6 +188,8 @@ export type TelegramConfig = {
 
 export type SubscriptionSettings = {
   server_address: string;
+  country_code: string;
+  country_flag: string;
 };
 
 export type CascadeSettings = {
@@ -362,8 +364,11 @@ export const api = {
     request<TelegramConfig>("/api/settings/telegram", { method: "PUT", body }),
   testTelegram: () => request<{ ok: boolean }>("/api/settings/telegram/test", { method: "POST" }),
   subscriptionSettings: () => request<SubscriptionSettings>("/api/settings/subscription"),
-  saveSubscriptionSettings: (server_address: string) =>
-    request<SubscriptionSettings>("/api/settings/subscription", { method: "PUT", body: { server_address } }),
+  saveSubscriptionSettings: (server_address: string, country_code?: string) =>
+    request<SubscriptionSettings>("/api/settings/subscription", {
+      method: "PUT",
+      body: country_code === undefined ? { server_address } : { server_address, country_code },
+    }),
   cascadeSettings: () => request<CascadeSettings>("/api/settings/cascade"),
   saveCascadeSettings: (body: CascadeInput) =>
     request<CascadeSettings>("/api/settings/cascade", { method: "PUT", body }),
