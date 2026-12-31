@@ -47,6 +47,24 @@ func sshRun(client *ssh.Client, cmd string, stdin io.Reader) (string, error) {
 	return out.String(), nil
 }
 
+// runPrivileged runs a shell command as root: directly for root, or via sudo -S (password on stdin)
+// for a regular SSH user such as ubuntu.
+func runPrivileged(client *ssh.Client, isRoot bool, password, cmd string) (string, error) {
+	if isRoot {
+		return sshRun(client, cmd, nil)
+	}
+	out, err := sshRun(client, "sudo -S -p '' sh -c "+shQuote(cmd), strings.NewReader(password+"\n"))
+	if err != nil {
+		return out, fmt.Errorf("нужен root или пользователь с sudo: %w", err)
+	}
+	return out, nil
+}
+
+func uploadTempFile(client *ssh.Client, path string, r io.Reader) error {
+	_, err := sshRun(client, "cat > "+shQuote(path)+" && chmod 600 "+shQuote(path), r)
+	return err
+}
+
 // authorizeLocalKey adds authorizedLine to the local sshUser's authorized_keys so the RU relay
 // can connect back to this server using the generated key.
 func authorizeLocalKey(sshUser, authorizedLine string) error {
@@ -198,16 +216,32 @@ func (s *Service) ProvisionCascade(ctx context.Context, password string) error {
 	if arch := remoteArch(uname); arch != runtime.GOARCH {
 		return fmt.Errorf("архитектура RU-сервера (%s) не совпадает с этим сервером (%s)", arch, runtime.GOARCH)
 	}
+	uidOut, err := sshRun(client, "id -u", nil)
+	if err != nil {
+		return fmt.Errorf("проверить права пользователя на RU-сервере: %w", err)
+	}
+	isRoot := strings.TrimSpace(uidOut) == "0"
+	stamp := time.Now().UnixNano()
+	run := func(cmd string) (string, error) {
+		return runPrivileged(client, isRoot, password, cmd)
+	}
 
-	// Upload the private key.
+	// Upload the private key to a temp file, then install it with root privileges.
 	keyDir := filepath.Dir(cs.SSHKey)
-	keyCmd := fmt.Sprintf("umask 077; mkdir -p %s && chmod 700 %s && cat > %s && chmod 600 %s",
-		shQuote(keyDir), shQuote(keyDir), shQuote(cs.SSHKey), shQuote(cs.SSHKey))
-	if _, err := sshRun(client, keyCmd, bytes.NewReader(privatePEM)); err != nil {
+	keyTmp := fmt.Sprintf("/tmp/nori-relay-key-%d", stamp)
+	if err := uploadTempFile(client, keyTmp, bytes.NewReader(privatePEM)); err != nil {
+		return fmt.Errorf("записать SSH-ключ на RU-сервер: %w", err)
+	}
+	keyCmd := fmt.Sprintf("mkdir -p %s && chmod 700 %s && install -m 600 %s %s && rm -f %s",
+		shQuote(keyDir), shQuote(keyDir), shQuote(keyTmp), shQuote(cs.SSHKey), shQuote(keyTmp))
+	if out, err := run(keyCmd); err != nil {
+		if strings.TrimSpace(out) != "" {
+			return fmt.Errorf("записать SSH-ключ на RU-сервер: %w: %s", err, strings.TrimSpace(out))
+		}
 		return fmt.Errorf("записать SSH-ключ на RU-сервер: %w", err)
 	}
 
-	// Upload the panel's nori binary (same architecture as this server).
+	// Upload the panel's nori binary (same architecture as this server) and install it.
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -220,8 +254,15 @@ func (s *Service) ProvisionCascade(ctx context.Context, password string) error {
 		return fmt.Errorf("открыть бинарник nori: %w", err)
 	}
 	defer bin.Close()
-	installCmd := "cat > /tmp/nori-relay.new && chmod 0755 /tmp/nori-relay.new && install -m 0755 /tmp/nori-relay.new /usr/local/bin/nori && rm -f /tmp/nori-relay.new && /usr/local/bin/nori version"
-	if _, err := sshRun(client, installCmd, bin); err != nil {
+	binTmp := fmt.Sprintf("/tmp/nori-relay-bin-%d", stamp)
+	if err := uploadTempFile(client, binTmp, bin); err != nil {
+		return fmt.Errorf("загрузить nori на RU-сервер: %w", err)
+	}
+	installCmd := fmt.Sprintf("install -m 0755 %s /usr/local/bin/nori && rm -f %s && /usr/local/bin/nori version", shQuote(binTmp), shQuote(binTmp))
+	if out, err := run(installCmd); err != nil {
+		if strings.TrimSpace(out) != "" {
+			return fmt.Errorf("установить nori на RU-сервер: %w: %s", err, strings.TrimSpace(out))
+		}
 		return fmt.Errorf("установить nori на RU-сервер: %w", err)
 	}
 
@@ -249,15 +290,22 @@ LimitNOFILE=1048576
 [Install]
 WantedBy=multi-user.target
 `, cs.SSHUser, target, cs.SSHKey, portsArg)
-	unitCmd := "cat > /etc/systemd/system/nori-relay.service && chmod 644 /etc/systemd/system/nori-relay.service"
-	if _, err := sshRun(client, unitCmd, strings.NewReader(unit)); err != nil {
+	unitTmp := fmt.Sprintf("/tmp/nori-relay-unit-%d", stamp)
+	if err := uploadTempFile(client, unitTmp, strings.NewReader(unit)); err != nil {
+		return fmt.Errorf("записать nori-relay.service: %w", err)
+	}
+	unitCmd := fmt.Sprintf("install -m 644 %s /etc/systemd/system/nori-relay.service && rm -f %s", shQuote(unitTmp), shQuote(unitTmp))
+	if out, err := run(unitCmd); err != nil {
+		if strings.TrimSpace(out) != "" {
+			return fmt.Errorf("записать nori-relay.service: %w: %s", err, strings.TrimSpace(out))
+		}
 		return fmt.Errorf("записать nori-relay.service: %w", err)
 	}
 	if err := authorizeLocalKey(cs.SSHUser, string(authorizedLine)); err != nil {
 		return fmt.Errorf("добавить ключ в authorized_keys: %w", err)
 	}
 	startCmd := "systemctl daemon-reload && systemctl enable nori-relay >/dev/null 2>&1 && systemctl restart nori-relay && sleep 1 && systemctl is-active --quiet nori-relay"
-	if out, err := sshRun(client, startCmd, nil); err != nil {
+	if out, err := run(startCmd); err != nil {
 		if strings.TrimSpace(out) != "" {
 			return fmt.Errorf("запустить nori-relay на RU-сервере: %w: %s", err, strings.TrimSpace(out))
 		}
@@ -272,7 +320,10 @@ WantedBy=multi-user.target
 	}
 	fw.WriteString("if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then firewall-cmd --reload >/dev/null 2>&1 || true; fi\n")
 	if fw.Len() > 0 {
-		_, _ = sshRun(client, "sh -s", strings.NewReader(fw.String()))
+		fwTmp := fmt.Sprintf("/tmp/nori-relay-fw-%d", stamp)
+		if err := uploadTempFile(client, fwTmp, strings.NewReader(fw.String())); err == nil {
+			_, _ = run("sh " + shQuote(fwTmp) + " ; rm -f " + shQuote(fwTmp))
+		}
 	}
 	_ = ctx
 	return nil
