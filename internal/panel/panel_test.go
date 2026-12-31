@@ -400,6 +400,20 @@ func TestAmneziaWGInbound(t *testing.T) {
 	if links.Links[1].Protocol != awg.ProtocolAmneziaWG31 || !strings.Contains(links.Links[1].URI, "S3 = ") || !strings.Contains(links.Links[1].URI, "RandomTrailers = on") {
 		t.Errorf("unexpected AWG 3.1 link: %+v", links.Links[1])
 	}
+	// Downloadable config attachments use proper extensions and binary content type
+	// so browsers do not rewrite .conf to .txt.
+	for _, link := range links.Links {
+		df, err := p.UserConfigFile(u.ID, link.NodeID, "vpn.example", "")
+		if err != nil {
+			t.Fatalf("UserConfigFile AWG: %v", err)
+		}
+		if !strings.HasSuffix(df.Filename, ".conf") || df.ContentType != "application/octet-stream" || string(df.Data) != link.URI {
+			t.Errorf("AWG download = %q type=%q len=%d", df.Filename, df.ContentType, len(df.Data))
+		}
+	}
+	if df, err := p.UserConfigFile(u.ID, l.NodeID, "vpn.example", "mihomo"); err != nil || !strings.HasSuffix(df.Filename, ".yaml") || string(df.Data) != l.Mihomo {
+		t.Errorf("Mihomo download = %+v, err=%v", df, err)
+	}
 
 	// Traffic accounting from per-peer cumulative counters.
 	fake.setStats(ib.ID, map[string]awg.PeerStats{wantPub: {Rx: 100, Tx: 250}})

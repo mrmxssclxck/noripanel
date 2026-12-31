@@ -229,6 +229,55 @@ type UserLinksView struct {
 	Links            []UserLinkView `json:"links"`
 }
 
+// DownloadFile is a ready-to-send config attachment.
+type DownloadFile struct {
+	Filename    string
+	ContentType string
+	Data        []byte
+}
+
+func sanitizeDownloadName(s string) string {
+	s = strings.TrimSpace(s)
+	s = strings.NewReplacer("/", "_", "\\", "_", ":", "_", "*", "_", "?", "_", "\"", "_", "<", "_", ">", "_", "|", "_", "\r", "", "\n", "", "\t", "-").Replace(s)
+	s = strings.Join(strings.Fields(s), "-")
+	if s == "" {
+		return "config"
+	}
+	return s
+}
+
+// UserConfigFile returns a downloadable config attachment for a user's inbound link.
+// format "mihomo" (or "yaml") selects the Mihomo YAML snippet; otherwise AmneziaWG is
+// served as .conf and MASQUE as .json.
+func (s *Service) UserConfigFile(id, nodeID int64, fallbackHost, format string) (*DownloadFile, error) {
+	view, err := s.UserLinks(id, fallbackHost, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range view.Links {
+		if l.NodeID != nodeID {
+			continue
+		}
+		base := sanitizeDownloadName(view.UserName + "-" + l.Name)
+		f := strings.ToLower(strings.TrimSpace(format))
+		if f == "mihomo" || f == "yaml" {
+			if l.Mihomo == "" {
+				return nil, errors.New("Mihomo-конфиг недоступен для этого узла")
+			}
+			return &DownloadFile{Filename: base + ".yaml", ContentType: "application/octet-stream", Data: []byte(l.Mihomo)}, nil
+		}
+		switch l.Protocol {
+		case awg.ProtocolAmneziaWG, awg.ProtocolAmneziaWG31:
+			return &DownloadFile{Filename: base + ".conf", ContentType: "application/octet-stream", Data: []byte(l.URI)}, nil
+		case singbox.ProtocolMASQUE:
+			return &DownloadFile{Filename: base + ".json", ContentType: "application/json;charset=utf-8", Data: []byte(l.URI)}, nil
+		default:
+			return nil, errors.New("скачивание конфига доступно для AmneziaWG, MASQUE и Mihomo")
+		}
+	}
+	return nil, ErrNotFound
+}
+
 // UserLinks returns share URIs, QR codes and the subscription URL for a user.
 func (s *Service) UserLinks(id int64, fallbackHost, origin string) (*UserLinksView, error) {
 	s.mu.Lock()

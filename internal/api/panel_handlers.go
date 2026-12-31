@@ -2,6 +2,8 @@ package api
 
 import (
 	"errors"
+	"fmt"
+	"mime"
 	"net"
 	"net/http"
 	"strconv"
@@ -501,6 +503,30 @@ func (s *Server) updateUser(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"user": u})
+}
+
+func (s *Server) downloadUserConfig(c *gin.Context) {
+	id, ok := pathID(c)
+	if !ok {
+		return
+	}
+	nodeID, err := strconv.ParseInt(c.Param("node_id"), 10, 64)
+	if err != nil || nodeID <= 0 {
+		badRequest(c, "некорректный идентификатор узла")
+		return
+	}
+	file, err := s.panel.UserConfigFile(id, nodeID, requestHostOnly(c), c.Query("format"))
+	if err != nil {
+		panelError(c, err)
+		return
+	}
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": file.Filename})
+	if disposition == "" {
+		disposition = fmt.Sprintf(`attachment; filename="%s"`, file.Filename)
+	}
+	c.Header("Cache-Control", "no-store")
+	c.Header("Content-Disposition", disposition)
+	c.Data(http.StatusOK, file.ContentType, file.Data)
 }
 
 func (s *Server) deleteUser(c *gin.Context) {

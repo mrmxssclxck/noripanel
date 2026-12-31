@@ -74,6 +74,7 @@ func New(d *sql.DB, a *auth.Service, p *panel.Service) *gin.Engine {
 	authed.PATCH("/users/:id", s.updateUser)
 	authed.DELETE("/users/:id", s.deleteUser)
 	authed.GET("/users/:id/links", s.userLinks)
+	authed.GET("/users/:id/config/:node_id", s.downloadUserConfig)
 	authed.POST("/users/:id/reset-traffic", s.resetUserTraffic)
 	authed.GET("/settings/subscription", s.getSubSettings)
 	authed.PUT("/settings/subscription", s.putSubSettings)

@@ -75,20 +75,13 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function safeFileName(name: string): string {
-  return name.trim().replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, "-") || "config";
-}
-
-function downloadFile(filename: string, content: string, mime = "text/plain;charset=utf-8") {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
+function triggerDownload(url: string) {
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  a.rel = "noopener";
   document.body.appendChild(a);
   a.click();
   a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 type Props = {
@@ -576,14 +569,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => {
-                              const ext = l.protocol === "masque" ? "json" : "conf";
-                              downloadFile(
-                                `${safeFileName(links.user_name)}-${safeFileName(l.name)}.${ext}`,
-                                l.uri,
-                                ext === "json" ? "application/json;charset=utf-8" : "text/plain;charset=utf-8",
-                              );
-                            }}
+                            onClick={() => triggerDownload(api.userConfigUrl(links.user_id, l.node_id))}
                           >
                             Скачать .{l.protocol === "masque" ? "json" : "conf"}
                           </Button>
@@ -596,13 +582,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() =>
-                                downloadFile(
-                                  `${safeFileName(links.user_name)}-${safeFileName(l.name)}.yaml`,
-                                  l.mihomo ?? "",
-                                  "text/yaml;charset=utf-8",
-                                )
-                              }
+                              onClick={() => triggerDownload(api.userConfigUrl(links.user_id, l.node_id, "mihomo"))}
                             >
                               Скачать .yaml
                             </Button>

@@ -344,6 +344,10 @@ export const api = {
     request<{ user: ClientUser }>(`/api/users/${id}`, { method: "PATCH", body }),
   deleteUser: (id: number) => request<{ ok: boolean }>(`/api/users/${id}`, { method: "DELETE" }),
   userLinks: (id: number) => request<UserLinksView>(`/api/users/${id}/links`),
+  userConfigUrl: (id: number, nodeId: number, format?: string) => {
+    const base = window.location.pathname.replace(/\/$/, "");
+    return `${base}/api/users/${id}/config/${nodeId}${format ? `?format=${encodeURIComponent(format)}` : ""}`;
+  },
   resetUserTraffic: (id: number) =>
     request<{ user: ClientUser }>(`/api/users/${id}/reset-traffic`, { method: "POST" }),
   telegramSettings: () => request<TelegramConfig>("/api/settings/telegram"),
