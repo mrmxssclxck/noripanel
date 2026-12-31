@@ -8,6 +8,7 @@ import {
   errorMessage,
   type ClientUser,
   type ClientUserInput,
+  type ClientUserUpdate,
   type Group,
   type UserLinksView,
 } from "@/lib/api";
@@ -24,11 +25,40 @@ const schema = z.object({
   limit_gb: z.number({ error: "Введите число" }).min(0, "Не меньше 0"),
   expire_days: z.number({ error: "Введите число" }).int("Целое число").min(0, "Не меньше 0").max(3650, "Не больше 3650"),
   device_limit: z.number({ error: "Введите число" }).int("Целое число").min(0, "Не меньше 0"),
+  reset_monthly: z.boolean(),
 });
 
 type Values = z.infer<typeof schema>;
 
-const defaults: Values = { name: "", limit_gb: 0, expire_days: 0, device_limit: 0 };
+const defaults: Values = { name: "", limit_gb: 0, expire_days: 0, device_limit: 0, reset_monthly: false };
+
+const editSchema = z.object({
+  name: z.string().trim().min(1, "Введите имя"),
+  limit_gb: z.number({ error: "Введите число" }).min(0, "Не меньше 0"),
+  expire_date: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Укажите дату в формате ГГГГ-ММ-ДД"),
+  device_limit: z.number({ error: "Введите число" }).int("Целое число").min(0, "Не меньше 0"),
+  reset_monthly: z.boolean(),
+  enabled: z.boolean(),
+  group_id: z.string(),
+});
+
+type EditValues = z.infer<typeof editSchema>;
+
+function toDateInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function bytesToGb(bytes: number): number {
+  if (bytes <= 0) return 0;
+  return Math.round((bytes / 1024 ** 3) * 100) / 100;
+}
 
 function statusLabel(u: ClientUser): string {
   if (!u.enabled) return "выключен";
@@ -80,8 +110,23 @@ export function UsersCard({ tick, onChanged }: Props) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupChoice, setGroupChoice] = useState("none");
   const [newGroup, setNewGroup] = useState("");
+  const [editing, setEditing] = useState<ClientUser | null>(null);
+  const [editSubmitting, setEditSubmitting] = useState(false);
 
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults });
+  const editForm = useForm<EditValues>({
+    resolver: zodResolver(editSchema),
+    defaultValues: {
+      name: "",
+      limit_gb: 0,
+      expire_date: "",
+      device_limit: 0,
+      reset_monthly: false,
+      enabled: true,
+      group_id: "none",
+    },
+  });
+  const editGroup = editForm.watch("group_id");
 
   useEffect(() => {
     if (!zoomedQr) return;
@@ -143,6 +188,7 @@ export function UsersCard({ tick, onChanged }: Props) {
         name: values.name,
         traffic_limit: Math.round(values.limit_gb * 1024 ** 3),
         device_limit: values.device_limit,
+        reset_monthly: values.reset_monthly,
       };
       if (values.expire_days > 0) {
         payload.expire_at = new Date(Date.now() + values.expire_days * 86400 * 1000).toISOString();
@@ -156,6 +202,57 @@ export function UsersCard({ tick, onChanged }: Props) {
       setError(errorMessage(err));
     } finally {
       setSubmitting(false);
+    }
+  });
+
+  const startEdit = (u: ClientUser) => {
+    setError("");
+    setEditing(u);
+    editForm.reset({
+      name: u.name,
+      limit_gb: bytesToGb(u.traffic_limit),
+      expire_date: toDateInput(u.expire_at),
+      device_limit: u.device_limit,
+      reset_monthly: u.reset_monthly,
+      enabled: u.enabled,
+      group_id: u.group_id ? String(u.group_id) : "none",
+    });
+  };
+
+  const saveEdit = editForm.handleSubmit(async (values) => {
+    if (!editing) return;
+    setError("");
+    setEditSubmitting(true);
+    try {
+      const payload: ClientUserUpdate = {
+        name: values.name,
+        enabled: values.enabled,
+        traffic_limit: Math.round(values.limit_gb * 1024 ** 3),
+        device_limit: values.device_limit,
+        reset_monthly: values.reset_monthly,
+      };
+      if (values.expire_date) {
+        const d = new Date(`${values.expire_date}T23:59:59`);
+        if (Number.isNaN(d.getTime())) {
+          setError("Некорректная дата окончания");
+          return;
+        }
+        payload.expire_at = d.toISOString();
+      } else {
+        payload.remove_expiry = true;
+      }
+      if (values.group_id === "none") payload.remove_group = true;
+      else payload.group_id = Number(values.group_id);
+      await api.updateUser(editing.id, payload);
+      if (links?.user_id === editing.id) {
+        api.userLinks(editing.id).then(setLinks).catch(() => {});
+      }
+      setEditing(null);
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setEditSubmitting(false);
     }
   });
 
@@ -248,6 +345,100 @@ export function UsersCard({ tick, onChanged }: Props) {
           </Alert>
         )}
 
+        {editing && (
+          <form onSubmit={saveEdit} className="space-y-4 rounded-lg border border-primary/30 bg-primary/[0.04] p-4" noValidate>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="text-sm font-medium">Редактирование пользователя «{editing.name}»</div>
+                <div className="text-xs text-muted-foreground">
+                  Использовано трафика: {formatBytes(editing.traffic_used)}. Лимит 0 — без ограничения.
+                </div>
+              </div>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>
+                Отмена
+              </Button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-user-name">Имя</Label>
+                <Input id="edit-user-name" {...editForm.register("name")} />
+                {editForm.formState.errors.name && (
+                  <p className="text-sm text-destructive">{editForm.formState.errors.name.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-user-limit">Лимит трафика, ГиБ (0 — без лимита)</Label>
+                <Input
+                  id="edit-user-limit"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  {...editForm.register("limit_gb", { valueAsNumber: true })}
+                />
+                {editForm.formState.errors.limit_gb && (
+                  <p className="text-sm text-destructive">{editForm.formState.errors.limit_gb.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-user-expire">Действует до (пусто — бессрочно)</Label>
+                <Input id="edit-user-expire" type="date" {...editForm.register("expire_date")} />
+                {editForm.formState.errors.expire_date && (
+                  <p className="text-sm text-destructive">{editForm.formState.errors.expire_date.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-user-devices">Устройств/IP (0 — без лимита)</Label>
+                <Input
+                  id="edit-user-devices"
+                  type="number"
+                  min={0}
+                  {...editForm.register("device_limit", { valueAsNumber: true })}
+                />
+                {editForm.formState.errors.device_limit && (
+                  <p className="text-sm text-destructive">{editForm.formState.errors.device_limit.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>Группа</Label>
+                <Select
+                  value={editGroup}
+                  onValueChange={(v) => editForm.setValue("group_id", v, { shouldValidate: true })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— без группы —</SelectItem>
+                    {groups.map((g) => (
+                      <SelectItem key={g.id} value={String(g.id)}>
+                        {g.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col justify-end gap-2 pb-1 text-sm">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" {...editForm.register("enabled")} />
+                  Пользователь включён
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" {...editForm.register("reset_monthly")} />
+                  Сбрасывать трафик каждый месяц
+                </label>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" disabled={editSubmitting}>
+                {editSubmitting ? "Сохранение…" : "Сохранить изменения"}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setEditing(null)} disabled={editSubmitting}>
+                Отмена
+              </Button>
+            </div>
+          </form>
+        )}
+
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Пользователей пока нет.</p>
         ) : (
@@ -258,6 +449,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                   <th className="py-2 pr-3 font-medium">Имя</th>
                   <th className="py-2 pr-3 font-medium">Статус</th>
                   <th className="py-2 pr-3 font-medium">Трафик</th>
+                  <th className="py-2 pr-3 font-medium">Устройств</th>
                   <th className="py-2 pr-3 font-medium">Группа</th>
                   <th className="py-2 pr-3 font-medium">Действует до</th>
                   <th className="py-2 font-medium"></th>
@@ -271,13 +463,22 @@ export function UsersCard({ tick, onChanged }: Props) {
                       <span className={u.active ? "text-foreground" : "text-muted-foreground"}>{statusLabel(u)}</span>
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap">
-                      {formatBytes(u.traffic_used)}
-                      {u.traffic_limit > 0 ? ` / ${formatBytes(u.traffic_limit)}` : " / без лимита"}
+                      <div>
+                        {formatBytes(u.traffic_used)}
+                        {u.traffic_limit > 0 ? ` / ${formatBytes(u.traffic_limit)}` : " / без лимита"}
+                      </div>
+                      {u.reset_monthly && <div className="text-xs text-muted-foreground">сброс ежемесячно</div>}
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap">
+                      {u.device_limit > 0 ? u.device_limit : "без лимита"}
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap">{groupName(u.group_id)}</td>
                     <td className="py-2 pr-3 whitespace-nowrap">{u.expire_at ? formatDate(u.expire_at) : "бессрочно"}</td>
                     <td className="py-2">
                       <div className="flex flex-wrap justify-end gap-2">
+                        <Button size="sm" variant="outline" onClick={() => startEdit(u)}>
+                          Изменить
+                        </Button>
                         <Button size="sm" variant="outline" onClick={() => openLinks(u)}>
                           Ссылки
                         </Button>
@@ -515,6 +716,10 @@ export function UsersCard({ tick, onChanged }: Props) {
               </Select>
             </div>
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" {...form.register("reset_monthly")} />
+            Сбрасывать трафик каждый месяц
+          </label>
           <Button type="submit" disabled={submitting}>
             {submitting ? "Создание…" : "Создать пользователя"}
           </Button>

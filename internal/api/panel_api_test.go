@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func freeAPIAddr(t *testing.T) string {
@@ -156,6 +157,47 @@ func TestPanelEndpointsBasic(t *testing.T) {
 	}
 	if rec := do(t, h, http.MethodPost, "/api/users/99/reset-traffic", nil, "", cookie); rec.Code != http.StatusNotFound {
 		t.Errorf("reset missing traffic = %d, want 404", rec.Code)
+	}
+
+	// Editing user profile and limits (name, traffic limit, device limit, expiry, monthly reset).
+	future := time.Now().Add(30 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	rec = do(t, h, http.MethodPatch, "/api/users/1", map[string]any{
+		"name": "alice-edited", "traffic_limit": 2 << 30, "device_limit": 3,
+		"reset_monthly": true, "expire_at": future,
+	}, "", cookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("patch user limits = %d: %s", rec.Code, rec.Body.String())
+	}
+	edited := decode[struct {
+		User struct {
+			Name         string  `json:"name"`
+			TrafficLimit int64   `json:"traffic_limit"`
+			DeviceLimit  int     `json:"device_limit"`
+			ResetMonthly bool    `json:"reset_monthly"`
+			ExpireAt     *string `json:"expire_at"`
+			Active       bool    `json:"active"`
+		} `json:"user"`
+	}](t, rec).User
+	if edited.Name != "alice-edited" || edited.TrafficLimit != 2<<30 || edited.DeviceLimit != 3 || !edited.ResetMonthly || edited.ExpireAt == nil || !edited.Active {
+		t.Errorf("edited user = %+v", edited)
+	}
+	if rec := do(t, h, http.MethodPatch, "/api/users/1", map[string]any{"traffic_limit": -1}, "", cookie); rec.Code != http.StatusBadRequest {
+		t.Errorf("negative traffic limit = %d, want 400", rec.Code)
+	}
+	// Clearing expiry and resetting limits to unlimited.
+	rec = do(t, h, http.MethodPatch, "/api/users/1", map[string]any{
+		"remove_expiry": true, "traffic_limit": 0, "device_limit": 0, "reset_monthly": false,
+	}, "", cookie)
+	cleared := decode[struct {
+		User struct {
+			TrafficLimit int64   `json:"traffic_limit"`
+			DeviceLimit  int     `json:"device_limit"`
+			ResetMonthly bool    `json:"reset_monthly"`
+			ExpireAt     *string `json:"expire_at"`
+		} `json:"user"`
+	}](t, rec).User
+	if rec.Code != http.StatusOK || cleared.ExpireAt != nil || cleared.TrafficLimit != 0 || cleared.DeviceLimit != 0 || cleared.ResetMonthly {
+		t.Errorf("clear user limits = %d user=%+v", rec.Code, cleared)
 	}
 
 	rec = do(t, h, http.MethodPatch, "/api/users/1", map[string]any{"enabled": false}, "", cookie)
