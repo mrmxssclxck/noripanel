@@ -814,6 +814,69 @@ func TestCascadeForcesDirectGeoIPRussia(t *testing.T) {
 	}
 }
 
+func TestSubscriptionCountryFlag(t *testing.T) {
+	if got := flagEmoji("fi"); got != "🇫🇮" {
+		t.Fatalf("flagEmoji(fi) = %q", got)
+	}
+	if got := flagEmoji("r1"); got != "" {
+		t.Fatalf("flagEmoji(r1) = %q, want empty", got)
+	}
+	ctx := context.Background()
+	p, d := newTestService(t)
+	installFakeXray(t, p)
+	if _, err := p.CreateInbound(ctx, InboundInput{Name: "Reality", Protocol: xray.ProtocolVLESSReality, Port: 8443}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SaveSubscriptionSettings("finland.example"); err != nil {
+		t.Fatal(err)
+	}
+	u, err := p.CreateUser(ctx, UserInput{Name: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, _ := p.loadUserLocked(u.ID)
+
+	// Without a detected country the node name stays as configured.
+	res, _, err := p.Subscription(full.Token, sub.FormatClash, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(res.Body), "🇫🇮") {
+		t.Errorf("unexpected flag without country setting:\n%s", res.Body)
+	}
+
+	if _, err := d.Exec(`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, SettingServerCountry, "fi"); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []string{sub.FormatClash, sub.FormatSingBox, sub.FormatXray} {
+		res, _, err := p.Subscription(full.Token, format, "127.0.0.1")
+		if err != nil {
+			t.Fatalf("subscription %s: %v", format, err)
+		}
+		if !strings.Contains(string(res.Body), "🇫🇮 Reality") {
+			t.Errorf("%s subscription missing flag prefix:\n%s", format, res.Body)
+		}
+	}
+	res, _, err = p.Subscription(full.Token, sub.FormatV2Ray, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := base64.StdEncoding.DecodeString(string(res.Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(decoded), "%F0%9F%87%AB%F0%9F%87%AE%20Reality") {
+		t.Errorf("v2ray link missing flag prefix: %s", decoded)
+	}
+	links, err := p.UserLinks(u.ID, "127.0.0.1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links.Links) == 0 || links.Links[0].Name != "🇫🇮 Reality" {
+		t.Errorf("UserLinks names = %+v", links.Links)
+	}
+}
+
 func TestPanelPortsReservedWhenHTTPSEnabled(t *testing.T) {
 	ctx := context.Background()
 	p, _ := newTestService(t)

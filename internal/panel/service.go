@@ -46,7 +46,8 @@ type Service struct {
 	clashSecret string       // per-process secret for the sing-box Clash API on 127.0.0.1
 	relayAgent  *relay.Agent // loopback UDP-over-SSH agent for the RU entry relay
 
-	certMu sync.Mutex // serializes ACME issuance
+	certMu    sync.Mutex // serializes ACME issuance
+	countryMu sync.Mutex // serializes server country detection
 
 	collectMu      sync.Mutex
 	lastCollectAt  time.Time
@@ -122,6 +123,7 @@ func (s *Service) Start(ctx context.Context) {
 		}
 	}()
 	go s.reconcileInboundFirewall()
+	go s.countryLoop(ctx)
 	go s.monitorLoop(ctx)
 	go s.telegramLoop(ctx)
 	go s.singBoxSampleLoop(ctx)

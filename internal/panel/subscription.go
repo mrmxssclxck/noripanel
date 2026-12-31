@@ -177,6 +177,15 @@ func (s *Service) subscriptionNodesLocked(u models.User, fallbackHost string) ([
 			ID: ib.ID, Name: ib.Name, Protocol: ib.Protocol, Host: host, Port: port, Config: cfg, User: u,
 		})
 	}
+	// Prefix subscription node names with the flag of the country where this server is deployed,
+	// so clients like Happ and Hiddify show it in the node list.
+	if flag := flagEmoji(s.serverCountryLocked()); flag != "" {
+		for i := range nodes {
+			if !strings.HasPrefix(nodes[i].Name, flag) {
+				nodes[i].Name = flag + " " + nodes[i].Name
+			}
+		}
+	}
 	return nodes, nil
 }
 
