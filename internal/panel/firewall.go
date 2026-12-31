@@ -55,8 +55,8 @@ func runUFW(args ...string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	// --force makes delete/allow non-interactive; failures are non-fatal for panel operations.
-	_ = exec.CommandContext(ctx, path, append([]string{"--force"}, args...)...).Run()
+	// allow/delete are non-interactive; failures are non-fatal for panel operations.
+	_ = exec.CommandContext(ctx, path, args...).Run()
 }
 
 func ufwComment(inboundID int64) string {
@@ -97,6 +97,19 @@ func closeInboundFirewall(inboundID int64, port int, tcp, udp bool) {
 	}
 	if udp {
 		deleteRule("udp")
+	}
+}
+
+// reconcileInboundFirewall ensures UFW rules match the current set of inbounds (runs on startup).
+func (s *Service) reconcileInboundFirewall() {
+	s.mu.Lock()
+	list, err := s.loadInboundsLocked()
+	s.mu.Unlock()
+	if err != nil {
+		return
+	}
+	for _, ib := range list {
+		syncInboundFirewall(ib)
 	}
 }
 

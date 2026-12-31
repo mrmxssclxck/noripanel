@@ -121,6 +121,7 @@ func (s *Service) Start(ctx context.Context) {
 			fmt.Fprintln(os.Stderr, "предупреждение: не удалось запустить xray:", err)
 		}
 	}()
+	go s.reconcileInboundFirewall()
 	go s.monitorLoop(ctx)
 	go s.telegramLoop(ctx)
 	go s.singBoxSampleLoop(ctx)
