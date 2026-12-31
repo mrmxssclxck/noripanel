@@ -761,6 +761,59 @@ func TestCascadeEntryHost(t *testing.T) {
 	}
 }
 
+func TestCascadeForcesDirectGeoIPRussia(t *testing.T) {
+	ctx := context.Background()
+	p, d := newTestService(t)
+	installFakeXray(t, p)
+	if _, err := p.CreateInbound(ctx, InboundInput{Name: "Reality", Protocol: xray.ProtocolVLESSReality, Port: 8443}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SaveSubscriptionSettings("finland.example"); err != nil {
+		t.Fatal(err)
+	}
+	u, err := p.CreateUser(ctx, UserInput{Name: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, err := p.loadUserLocked(u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, SettingDirectGeoIP, "de"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Without cascade the admin routing setting applies to client profiles.
+	res, _, err := p.Subscription(full.Token, sub.FormatClash, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body := string(res.Body); !strings.Contains(body, "GEOIP,DE,DIRECT") || !strings.Contains(body, "MATCH,PROXY") {
+		t.Errorf("without cascade routing setting not used:\n%s", body)
+	}
+
+	// With cascade, Russian traffic is always direct and the rest still matches PROXY.
+	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "ru.example", SSH: true, SSHUser: "root", SSHPort: 22, SSHKey: "/root/.ssh/id_ed25519_relay"}); err != nil {
+		t.Fatal(err)
+	}
+	res, _, err = p.Subscription(full.Token, sub.FormatClash, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(res.Body)
+	if !strings.Contains(body, "GEOIP,RU,DIRECT") || strings.Contains(body, "GEOIP,DE") || !strings.Contains(body, "MATCH,PROXY") {
+		t.Errorf("clash profile with cascade must route RU direct via proxy otherwise:\n%s", body)
+	}
+	res, _, err = p.Subscription(full.Token, sub.FormatXray, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = string(res.Body)
+	if !strings.Contains(body, `"geoip:ru"`) || strings.Contains(body, `"geoip:de"`) {
+		t.Errorf("xray profile with cascade must route geoip:ru direct:\n%s", body)
+	}
+}
+
 func TestPanelPortsReservedWhenHTTPSEnabled(t *testing.T) {
 	ctx := context.Background()
 	p, _ := newTestService(t)

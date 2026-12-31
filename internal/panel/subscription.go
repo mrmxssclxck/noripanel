@@ -199,7 +199,7 @@ func (s *Service) Subscription(token, format, fallbackHost string) (*sub.Result,
 		return nil, nil, err
 	}
 	res, err := sub.RenderWithOptions(format, nodes, sub.RenderOptions{
-		DirectGeoIP: s.directGeoIPLocked(),
+		DirectGeoIP: s.effectiveDirectGeoIPLocked(),
 		BlockAds:    s.blockAdsLocked(),
 	})
 	if err != nil {

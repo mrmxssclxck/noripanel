@@ -39,6 +39,17 @@ func (s *Service) directGeoIPLocked() string {
 	return strings.ToLower(strings.TrimSpace(v))
 }
 
+// effectiveDirectGeoIPLocked returns the direct GeoIP code for client profiles.
+// With a cascade configured, Russian destinations always go directly from the client
+// while blocked/foreign traffic goes through the RU relay to Finland; without a
+// cascade the admin routing setting is used as-is.
+func (s *Service) effectiveDirectGeoIPLocked() string {
+	if s.entryHostLocked() != "" {
+		return "ru"
+	}
+	return s.directGeoIPLocked()
+}
+
 type RoutingSettings struct {
 	BlockPrivateIPs bool   `json:"block_private_ips"`
 	BlockAds        bool   `json:"block_ads"`
