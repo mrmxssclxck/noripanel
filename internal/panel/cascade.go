@@ -13,10 +13,12 @@ const (
 	settingCascadeSSHUser = "cascade_ssh_user"
 	settingCascadeSSHPort = "cascade_ssh_port"
 	settingCascadeSSHKey  = "cascade_ssh_key"
+	settingEntrySSHUser   = "cascade_entry_ssh_user"
 	settingEntrySSHPort   = "cascade_entry_ssh_port"
 
 	defaultCascadeSSHUser = "root"
 	defaultCascadeSSHPort = 22
+	defaultEntrySSHUser   = "root"
 	defaultEntrySSHPort   = 22
 	defaultCascadeSSHKey  = "/root/.ssh/id_ed25519_relay"
 	relayAgentAddr        = "127.0.0.1:19090"
@@ -25,6 +27,7 @@ const (
 // CascadeInput is the editable cascade configuration (RU entry node -> this panel via SSH).
 type CascadeInput struct {
 	EntryHost    string `json:"entry_host"`
+	EntrySSHUser string `json:"entry_ssh_user"`
 	EntrySSHPort int    `json:"entry_ssh_port"`
 	Password     string `json:"password,omitempty"` // one-time SSH password for the RU server, never stored
 	SSH          bool   `json:"ssh"`
@@ -36,6 +39,7 @@ type CascadeInput struct {
 // CascadeSettings describes the RU entry VPS relay that forwards traffic to this panel.
 type CascadeSettings struct {
 	EntryHost    string `json:"entry_host"`
+	EntrySSHUser string `json:"entry_ssh_user"`
 	EntrySSHPort int    `json:"entry_ssh_port"`
 	TargetHost   string `json:"target_host"`
 	Ports        []int  `json:"ports"`
@@ -93,6 +97,10 @@ func (s *Service) cascadeSettingsLocked() CascadeSettings {
 			sshPort = n
 		}
 	}
+	entrySSHUser := s.settingLocked(settingEntrySSHUser)
+	if entrySSHUser == "" {
+		entrySSHUser = defaultEntrySSHUser
+	}
 	entrySSHPort := defaultEntrySSHPort
 	if raw := s.settingLocked(settingEntrySSHPort); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n > 0 && n <= 65535 {
@@ -105,6 +113,7 @@ func (s *Service) cascadeSettingsLocked() CascadeSettings {
 	}
 	out := CascadeSettings{
 		EntryHost:    s.entryHostLocked(),
+		EntrySSHUser: entrySSHUser,
 		EntrySSHPort: entrySSHPort,
 		TargetHost:   s.serverAddressLocked(),
 		Ports:        []int{},
@@ -159,6 +168,13 @@ func (s *Service) SaveCascadeSettings(in CascadeInput) error {
 	if strings.ContainsAny(in.SSHUser, " \t\r\n@/\\") {
 		return errors.New("некорректное имя пользователя SSH")
 	}
+	in.EntrySSHUser = strings.TrimSpace(in.EntrySSHUser)
+	if in.EntrySSHUser == "" {
+		in.EntrySSHUser = defaultEntrySSHUser
+	}
+	if strings.ContainsAny(in.EntrySSHUser, " \t\r\n@/\\") {
+		return errors.New("некорректное имя пользователя SSH на RU-сервере")
+	}
 	if in.SSHPort == 0 {
 		in.SSHPort = defaultCascadeSSHPort
 	}
@@ -197,6 +213,9 @@ func (s *Service) SaveCascadeSettings(in CascadeInput) error {
 		return err
 	}
 	if err := set(settingCascadeSSHPort, strconv.Itoa(in.SSHPort)); err != nil {
+		return err
+	}
+	if err := set(settingEntrySSHUser, in.EntrySSHUser); err != nil {
 		return err
 	}
 	if err := set(settingEntrySSHPort, strconv.Itoa(in.EntrySSHPort)); err != nil {

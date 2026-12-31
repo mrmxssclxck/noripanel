@@ -192,6 +192,7 @@ export type SubscriptionSettings = {
 
 export type CascadeSettings = {
   entry_host: string;
+  entry_ssh_user: string;
   entry_ssh_port: number;
   target_host: string;
   ports: number[];
@@ -206,6 +207,7 @@ export type CascadeSettings = {
 
 export type CascadeInput = {
   entry_host: string;
+  entry_ssh_user: string;
   entry_ssh_port: number;
   ssh: boolean;
   ssh_user: string;

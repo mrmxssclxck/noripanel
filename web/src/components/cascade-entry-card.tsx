@@ -16,6 +16,7 @@ type Props = {
 export function CascadeEntryCard({ tick, onChanged }: Props) {
   const [cascade, setCascade] = useState<CascadeSettings | null>(null);
   const [entryHost, setEntryHost] = useState("");
+  const [entrySSHUser, setEntrySSHUser] = useState("root");
   const [entrySSHPort, setEntrySSHPort] = useState(22);
   const [useSSH, setUseSSH] = useState(true);
   const [sshUser, setSshUser] = useState("root");
@@ -31,6 +32,7 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
   const applySettings = (c: CascadeSettings) => {
     setCascade(c);
     setEntryHost(c.entry_host);
+    setEntrySSHUser(c.entry_ssh_user || "root");
     setEntrySSHPort(c.entry_ssh_port || 22);
     setUseSSH(c.ssh);
     setSshUser(c.ssh_user || "root");
@@ -71,8 +73,13 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
       setError("Укажите путь к SSH-ключу");
       return null;
     }
+    if (entrySSHUser.trim() && /[\s@/\\]/.test(entrySSHUser.trim())) {
+      setError("Некорректное имя пользователя SSH на RU-сервере");
+      return null;
+    }
     return {
       entry_host: parsed.data,
+      entry_ssh_user: entrySSHUser.trim() || "root",
       entry_ssh_port: entrySSHPort || 22,
       ssh: useSSH,
       ssh_user: sshUser.trim() || "root",
@@ -118,7 +125,7 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
     }
     if (
       !window.confirm(
-        `Подключиться к ${payload.entry_host}:${payload.entry_ssh_port} по паролю root и настроить ретранслятор? ` +
+        `Подключиться к ${payload.entry_host}:${payload.entry_ssh_port} по паролю (${payload.entry_ssh_user}) и настроить ретранслятор? ` +
           `На RU-сервере будет установлен nori и перезапущена служба nori-relay. Пароль не сохраняется.`,
       )
     ) {
@@ -185,6 +192,15 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
             />
           </div>
           <div className="space-y-2">
+            <Label htmlFor="cascade-entry-user">SSH-пользователь на RU-сервере</Label>
+            <Input
+              id="cascade-entry-user"
+              value={entrySSHUser}
+              placeholder="root"
+              onChange={(e) => setEntrySSHUser(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="cascade-entry-port">SSH-порт на RU-сервере</Label>
             <Input
               id="cascade-entry-port"
@@ -233,14 +249,15 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
         <div className="space-y-3 rounded-lg border border-primary/25 bg-primary/[0.03] p-3 sm:p-4">
           <div className="text-sm font-medium">Быстрая настройка RU-сервера по паролю</div>
           <p className="text-xs text-muted-foreground">
-            Панель один раз подключится к RU-серверу по SSH как <code>root</code> (порт {entrySSHPort || 22}) с
-            паролем, сгенерирует ed25519-ключ, добавит его в <code>authorized_keys</code> этого сервера, установит{" "}
+            Панель один раз подключится к RU-серверу по SSH как <code>{entrySSHUser.trim() || "root"}</code> (порт{" "}
+            {entrySSHPort || 22}) с паролем, сгенерирует ed25519-ключ, добавит его в <code>authorized_keys</code> этого
+            сервера, установит{" "}
             <code>nori</code> и запустит <code>nori-relay.service</code>. Пароль используется только для подключения и не
             сохраняется в БД и логах.
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-full space-y-2 sm:w-72">
-              <Label htmlFor="cascade-entry-password">Пароль root на RU-сервере</Label>
+              <Label htmlFor="cascade-entry-password">Пароль SSH на RU-сервере</Label>
               <Input
                 id="cascade-entry-password"
                 type="password"

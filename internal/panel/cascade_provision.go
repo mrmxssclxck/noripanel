@@ -162,8 +162,12 @@ func (s *Service) ProvisionCascade(ctx context.Context, password string) error {
 	if err != nil {
 		return fmt.Errorf("known_hosts: %w", err)
 	}
+	entryUser := cs.EntrySSHUser
+	if entryUser == "" {
+		entryUser = defaultEntrySSHUser
+	}
 	sshCfg := &ssh.ClientConfig{
-		User: "root",
+		User: entryUser,
 		Auth: []ssh.AuthMethod{
 			ssh.Password(password),
 			ssh.KeyboardInteractive(func(user, instruction string, questions []string, echos []bool) ([]string, error) {
@@ -180,6 +184,9 @@ func (s *Service) ProvisionCascade(ctx context.Context, password string) error {
 	addr := net.JoinHostPort(cs.EntryHost, strconv.Itoa(cs.EntrySSHPort))
 	client, err := ssh.Dial("tcp", addr, sshCfg)
 	if err != nil {
+		if strings.Contains(err.Error(), "unable to authenticate") {
+			return fmt.Errorf("не удалось войти на RU-сервер %s как %q по паролю: проверьте пользователя, пароль и разрешён ли вход по паролю на RU-сервере (PasswordAuthentication yes, PermitRootLogin yes для root): %w", addr, entryUser, err)
+		}
 		return fmt.Errorf("подключиться к RU-серверу %s по паролю: %w", addr, err)
 	}
 	defer client.Close()

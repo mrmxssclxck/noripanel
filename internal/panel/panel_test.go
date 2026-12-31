@@ -1695,11 +1695,11 @@ func TestCascadeProvisionHelpers(t *testing.T) {
 		t.Errorf("authorized_keys mode = %o, want 600", st.Mode().Perm())
 	}
 	p, _ := newTestService(t)
-	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "ru.example", EntrySSHPort: 2222, SSH: true, SSHUser: "root", SSHPort: 22, SSHKey: "/root/.ssh/id_ed25519_relay"}); err != nil {
+	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "ru.example", EntrySSHUser: "ubuntu", EntrySSHPort: 2222, SSH: true, SSHUser: "root", SSHPort: 22, SSHKey: "/root/.ssh/id_ed25519_relay"}); err != nil {
 		t.Fatal(err)
 	}
-	if cs := p.CascadeSettings(); cs.EntrySSHPort != 2222 {
-		t.Errorf("entry ssh port = %d, want 2222", cs.EntrySSHPort)
+	if cs := p.CascadeSettings(); cs.EntrySSHPort != 2222 || cs.EntrySSHUser != "ubuntu" {
+		t.Errorf("entry ssh = %s:%d, want ubuntu:2222", cs.EntrySSHUser, cs.EntrySSHPort)
 	}
 	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "ru.example", EntrySSHPort: 70000, SSH: true}); err == nil {
 		t.Error("invalid entry ssh port must fail")
