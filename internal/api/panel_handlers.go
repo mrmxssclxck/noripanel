@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"nori/internal/cores"
 	"nori/internal/panel"
 	"nori/internal/sub"
 	"nori/internal/sys"
@@ -354,12 +355,36 @@ func (s *Server) listCores(c *gin.Context) {
 
 func (s *Server) installCore(c *gin.Context) {
 	name := c.Param("name")
-	installed, err := s.panel.InstallCore(c.Request.Context(), name)
+	var installed *cores.Installed
+	var err error
+	if version := strings.TrimSpace(c.Query("version")); version != "" {
+		installed, err = s.panel.InstallCoreVersion(c.Request.Context(), name, version)
+	} else {
+		installed, err = s.panel.InstallCore(c.Request.Context(), name)
+	}
 	if err != nil {
 		panelError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"installed": installed})
+}
+
+func (s *Server) rollbackCore(c *gin.Context) {
+	installed, err := s.panel.RollbackCore(c.Request.Context(), c.Param("name"))
+	if err != nil {
+		panelError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"installed": installed})
+}
+
+func (s *Server) coreVersions(c *gin.Context) {
+	versions, err := s.panel.CoreVersions(c.Request.Context(), c.Param("name"))
+	if err != nil {
+		panelError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"versions": versions})
 }
 
 func (s *Server) coreLog(c *gin.Context) {

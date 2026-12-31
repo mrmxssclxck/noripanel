@@ -26,10 +26,17 @@ export type Core = {
   name: string;
   installed: boolean;
   version: string;
+  backup_version?: string;
   running: boolean;
   pid: number;
   restarts: number;
   last_error?: string;
+};
+
+export type CoreVersion = {
+  version: string;
+  prerelease?: boolean;
+  published_at?: string;
 };
 
 export type XrayStatus = {
@@ -315,8 +322,14 @@ export const api = {
   updateCheck: () => request<UpdateInfo>("/api/update"),
   updateApply: () => request<UpdateInfo>("/api/update", { method: "POST" }),
   cores: () => request<{ cores: Core[] }>("/api/cores"),
-  installCore: (name: string) =>
-    request<{ installed: { name: string; version: string } }>(`/api/cores/${name}/install`, { method: "POST" }),
+  coreVersions: (name: string) => request<{ versions: CoreVersion[] }>(`/api/cores/${name}/versions`),
+  installCore: (name: string, version?: string) =>
+    request<{ installed: { name: string; version: string } }>(
+      `/api/cores/${name}/install${version ? `?version=${encodeURIComponent(version)}` : ""}`,
+      { method: "POST" },
+    ),
+  rollbackCore: (name: string) =>
+    request<{ installed: { name: string; version: string } }>(`/api/cores/${name}/rollback`, { method: "POST" }),
   applyXray: () => request<{ xray: XrayStatus }>("/api/xray/apply", { method: "POST" }),
 
   inbounds: () => request<{ inbounds: Inbound[] }>("/api/inbounds"),

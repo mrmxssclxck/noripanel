@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 
-import { api, errorMessage, type Core, type UpdateInfo } from "@/lib/api";
+import { api, errorMessage, type Core, type CoreVersion, type UpdateInfo } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 type Props = {
@@ -14,8 +16,25 @@ export function CoreCard({ tick, onChanged }: Props) {
   const [xray, setXray] = useState<Core | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState<"" | "install" | "apply" | "check" | "update">("");
+  const [busy, setBusy] = useState<"" | "install" | "apply" | "check" | "update" | "version" | "rollback">("");
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [versions, setVersions] = useState<CoreVersion[]>([]);
+  const [selectedVersion, setSelectedVersion] = useState("");
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionsError, setVersionsError] = useState("");
+
+  const loadVersions = async () => {
+    setVersionsLoading(true);
+    setVersionsError("");
+    try {
+      const res = await api.coreVersions("xray");
+      setVersions(res.versions ?? []);
+    } catch (err) {
+      setVersionsError(errorMessage(err));
+    } finally {
+      setVersionsLoading(false);
+    }
+  };
 
   const checkUpdate = async () => {
     setError("");
@@ -61,12 +80,79 @@ export function CoreCard({ tick, onChanged }: Props) {
       .catch((err) => setError(errorMessage(err)));
   }, [tick]);
 
-  const install = async () => {
+  useEffect(() => {
+    void loadVersions();
+  }, []);
+
+  useEffect(() => {
+    if (versions.length === 0) return;
+    setSelectedVersion((prev) => {
+      if (prev && versions.some((v) => v.version === prev)) return prev;
+      return versions.find((v) => v.version === xray?.version)?.version ?? versions[0].version;
+    });
+  }, [versions, xray?.version]);
+
+  const installLatest = async () => {
     setError("");
+    setNotice("");
     setBusy("install");
     try {
-      await api.installCore("xray");
+      const res = await api.installCore("xray");
+      setNotice(`Xray обновлён до ${res.installed.version}. Предыдущая версия сохранена для отката.`);
       onChanged();
+      void loadVersions();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const installSelected = async () => {
+    if (!selectedVersion) return;
+    if (xray?.version === selectedVersion) {
+      setNotice("Эта версия Xray уже установлена.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `Установить Xray ${selectedVersion}? Текущая версия ${xray?.version ?? "неизвестна"} будет сохранена для отката, Xray перезапустится.`,
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setNotice("");
+    setBusy("version");
+    try {
+      const res = await api.installCore("xray", selectedVersion);
+      setNotice(`Xray установлен: ${res.installed.version}. Предыдущая версия сохранена для отката.`);
+      onChanged();
+      void loadVersions();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const rollback = async () => {
+    if (!xray?.backup_version) return;
+    if (
+      !window.confirm(
+        `Откатить Xray к ${xray.backup_version}? Текущая версия ${xray.version || "неизвестна"} станет резервной, Xray перезапустится.`,
+      )
+    ) {
+      return;
+    }
+    setError("");
+    setNotice("");
+    setBusy("rollback");
+    try {
+      const res = await api.rollbackCore("xray");
+      setNotice(`Выполнен откат Xray к ${res.installed.version}.`);
+      onChanged();
+      void loadVersions();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -108,7 +194,9 @@ export function CoreCard({ tick, onChanged }: Props) {
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div className="space-y-0.5">
               <dt className="text-muted-foreground">Версия</dt>
-              <dd className="font-medium">{xray.installed ? xray.version || "установлено" : "не установлено"}</dd>
+              <dd className="font-medium break-all">
+                {xray.installed ? xray.version || "установлено" : "не установлено"}
+              </dd>
             </div>
             <div className="space-y-0.5">
               <dt className="text-muted-foreground">Процесс</dt>
@@ -117,6 +205,12 @@ export function CoreCard({ tick, onChanged }: Props) {
                 {xray.restarts > 0 ? ` · перезапусков: ${xray.restarts}` : ""}
               </dd>
             </div>
+            {xray.backup_version && (
+              <div className="col-span-2 space-y-0.5">
+                <dt className="text-muted-foreground">Предыдущая версия (для отката)</dt>
+                <dd className="font-medium break-all">{xray.backup_version}</dd>
+              </div>
+            )}
             {xray.last_error && (
               <div className="col-span-2 space-y-0.5">
                 <dt className="text-muted-foreground">Последняя ошибка</dt>
@@ -126,13 +220,67 @@ export function CoreCard({ tick, onChanged }: Props) {
           </dl>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={install} disabled={busy !== ""}>
-            {busy === "install" ? "Загрузка…" : xray?.installed ? "Обновить Xray" : "Установить Xray"}
+          <Button onClick={installLatest} disabled={busy !== ""}>
+            {busy === "install" ? "Загрузка…" : xray?.installed ? "Обновить до последней" : "Установить Xray"}
           </Button>
           <Button variant="outline" onClick={apply} disabled={busy !== "" || !xray?.installed}>
             {busy === "apply" ? "Применение…" : "Применить конфиг"}
           </Button>
         </div>
+
+        <div className="space-y-3 border-t pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm font-medium">Версии Xray с GitHub</div>
+            <Button variant="ghost" size="sm" onClick={() => void loadVersions()} disabled={versionsLoading || busy !== ""}>
+              {versionsLoading ? "Загрузка…" : "Обновить список"}
+            </Button>
+          </div>
+          {versionsError && <p className="text-xs text-destructive">{versionsError}</p>}
+          {versions.length === 0 && !versionsLoading && !versionsError && (
+            <p className="text-xs text-muted-foreground">Опубликованные версии не найдены.</p>
+          )}
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-full space-y-2 sm:w-64">
+              <Label htmlFor="xray-version">Выберите версию</Label>
+              <Select
+                value={selectedVersion}
+                onValueChange={setSelectedVersion}
+                disabled={versionsLoading || versions.length === 0 || busy !== ""}
+              >
+                <SelectTrigger id="xray-version">
+                  <SelectValue placeholder={versionsLoading ? "Загрузка…" : "Нет версий"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {versions.map((v) => (
+                    <SelectItem key={v.version} value={v.version}>
+                      {v.version}
+                      {v.version === xray?.version ? " (установлена)" : ""}
+                      {v.prerelease ? " (pre-release)" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              size="sm"
+              onClick={installSelected}
+              disabled={busy !== "" || !selectedVersion || selectedVersion === xray?.version}
+            >
+              {busy === "version" ? "Установка…" : "Установить выбранную"}
+            </Button>
+            {xray?.backup_version && (
+              <Button size="sm" variant="outline" onClick={rollback} disabled={busy !== ""}>
+                {busy === "rollback" ? "Откат…" : `Откатить к ${xray.backup_version}`}
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Список версий берётся из GitHub Releases XTLS/Xray-core. Перед сменой версии текущий бинарник сохраняется
+            как резервная копия: после установки конфиг проверяется, Xray перезапускается, при ошибке запуска выполняется
+            автоматический откат.
+          </p>
+        </div>
+
         <div className="space-y-2 border-t pt-4">
           <div className="text-sm font-medium">Обновление панели</div>
           {update && (

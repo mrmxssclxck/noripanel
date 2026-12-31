@@ -248,6 +248,75 @@ func TestInstallSingBoxPrefersPrerelease(t *testing.T) {
 	}
 }
 
+func TestVersionsInstallVersionAndRollback(t *testing.T) {
+	z1 := makeZip(t, map[string][]byte{"xray": []byte("xray-v1.0.0")})
+	z2 := makeZip(t, map[string][]byte{"xray": []byte("xray-v1.1.0")})
+	byTag := map[string][]byte{"v1.0.0": z1, "v1.1.0": z2}
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/repos/XTLS/Xray-core/releases":
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"tag_name": "v1.2.0", "draft": true, "assets": []any{}},
+				{"tag_name": "v1.1.0", "draft": false, "published_at": "2026-02-01T00:00:00Z", "assets": []map[string]any{{
+					"name": "Xray-linux-64.zip", "browser_download_url": srv.URL + "/download/v1.1.0", "digest": "sha256:" + sha256Hex(z2),
+				}}},
+				{"tag_name": "v1.0.0", "draft": false, "published_at": "2026-01-01T00:00:00Z", "assets": []map[string]any{{
+					"name": "Xray-linux-64.zip", "browser_download_url": srv.URL + "/download/v1.0.0", "digest": "sha256:" + sha256Hex(z1),
+				}}},
+				{"tag_name": "v0.9.0", "draft": false, "assets": []map[string]any{{"name": "Xray-linux-arm64-v8a.zip"}}},
+			})
+		case strings.HasPrefix(r.URL.Path, "/download/"):
+			tag := strings.TrimPrefix(r.URL.Path, "/download/")
+			_, _ = w.Write(byTag[tag])
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	m := &Manager{BinDir: t.TempDir(), Client: srv.Client(), APIBase: srv.URL, GOOS: "linux", GOARCH: "amd64"}
+
+	versions, err := m.Versions(context.Background(), "xray", 10)
+	if err != nil {
+		t.Fatalf("Versions: %v", err)
+	}
+	if len(versions) != 2 || versions[0].Version != "v1.1.0" || versions[1].Version != "v1.0.0" {
+		t.Fatalf("versions = %+v", versions)
+	}
+	if _, err := m.InstallVersion(context.Background(), "xray", "v9.9.9"); err == nil {
+		t.Error("unknown version must fail")
+	}
+
+	first, err := m.InstallVersion(context.Background(), "xray", "1.0.0")
+	if err != nil || first.Version != "v1.0.0" {
+		t.Fatalf("install v1.0.0: %+v, %v", first, err)
+	}
+	if got, _ := os.ReadFile(m.Path("xray")); string(got) != "xray-v1.0.0" {
+		t.Fatalf("binary after v1.0.0 = %q", got)
+	}
+	second, err := m.InstallVersion(context.Background(), "xray", "v1.1.0")
+	if err != nil || second.Version != "v1.1.0" {
+		t.Fatalf("install v1.1.0: %+v, %v", second, err)
+	}
+	if m.Version("xray") != "v1.1.0" || m.BackupVersion("xray") != "v1.0.0" {
+		t.Fatalf("current=%q backup=%q", m.Version("xray"), m.BackupVersion("xray"))
+	}
+	rb, err := m.Rollback(context.Background(), "xray")
+	if err != nil || rb.Version != "v1.0.0" {
+		t.Fatalf("rollback: %+v, %v", rb, err)
+	}
+	if got, _ := os.ReadFile(m.Path("xray")); string(got) != "xray-v1.0.0" {
+		t.Fatalf("binary after rollback = %q", got)
+	}
+	if m.Version("xray") != "v1.0.0" || m.BackupVersion("xray") != "v1.1.0" {
+		t.Fatalf("after rollback current=%q backup=%q", m.Version("xray"), m.BackupVersion("xray"))
+	}
+	// Second rollback swaps back to v1.1.0.
+	if again, err := m.Rollback(context.Background(), "xray"); err != nil || again.Version != "v1.1.0" {
+		t.Fatalf("rollback back: %+v, %v", again, err)
+	}
+}
+
 func TestExtractTarGz(t *testing.T) {
 	tg := makeTarGz(t, map[string][]byte{
 		"sing-box-1.2.3-linux-amd64/sing-box": []byte("sing-box-binary"),

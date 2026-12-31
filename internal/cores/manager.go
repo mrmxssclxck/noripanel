@@ -31,11 +31,19 @@ type Installed struct {
 	Path    string `json:"path"`
 }
 
+// VersionInfo is one published GitHub release available for installation.
+type VersionInfo struct {
+	Version     string `json:"version"`
+	Prerelease  bool   `json:"prerelease,omitempty"`
+	PublishedAt string `json:"published_at,omitempty"`
+}
+
 type release struct {
-	TagName    string         `json:"tag_name"`
-	Draft      bool           `json:"draft"`
-	Prerelease bool           `json:"prerelease"`
-	Assets     []releaseAsset `json:"assets"`
+	TagName     string         `json:"tag_name"`
+	Draft       bool           `json:"draft"`
+	Prerelease  bool           `json:"prerelease"`
+	PublishedAt string         `json:"published_at"`
+	Assets      []releaseAsset `json:"assets"`
 }
 
 type releaseAsset struct {
@@ -83,12 +91,7 @@ func (m *Manager) Installed(name string) bool {
 	return err == nil
 }
 
-// Install downloads the latest release of a core, verifies its SHA-256 digest and installs the binary.
-func (m *Manager) Install(ctx context.Context, name string) (*Installed, error) {
-	spec, ok := GetSpec(name)
-	if !ok {
-		return nil, fmt.Errorf("unknown core %q (available: %s)", name, strings.Join(ListSpecs(), ", "))
-	}
+func (m *Manager) platform() (string, string) {
 	goos := m.GOOS
 	if goos == "" {
 		goos = runtime.GOOS
@@ -97,10 +100,103 @@ func (m *Manager) Install(ctx context.Context, name string) (*Installed, error) 
 	if goarch == "" {
 		goarch = runtime.GOARCH
 	}
+	return goos, goarch
+}
+
+// Install downloads the latest release of a core, verifies its SHA-256 digest and installs the binary.
+func (m *Manager) Install(ctx context.Context, name string) (*Installed, error) {
+	spec, ok := GetSpec(name)
+	if !ok {
+		return nil, fmt.Errorf("unknown core %q (available: %s)", name, strings.Join(ListSpecs(), ", "))
+	}
 	rel, err := m.latestRelease(ctx, spec.Repo, spec.PreferPrerelease)
 	if err != nil {
 		return nil, fmt.Errorf("%s: fetch release: %w", name, err)
 	}
+	return m.installRelease(ctx, name, spec, rel)
+}
+
+// Versions lists published releases of a core that contain an asset for the current platform.
+func (m *Manager) Versions(ctx context.Context, name string, limit int) ([]VersionInfo, error) {
+	spec, ok := GetSpec(name)
+	if !ok {
+		return nil, fmt.Errorf("unknown core %q (available: %s)", name, strings.Join(ListSpecs(), ", "))
+	}
+	if limit <= 0 {
+		limit = 30
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	goos, goarch := m.platform()
+	base := strings.TrimRight(m.APIBase, "/")
+	body, _, err := m.githubGet(ctx, base+"/repos/"+spec.Repo+"/releases?per_page=100")
+	if err != nil {
+		return nil, err
+	}
+	var list []release
+	if err := json.Unmarshal(body, &list); err != nil {
+		return nil, err
+	}
+	out := make([]VersionInfo, 0, limit)
+	for i := range list {
+		rel := &list[i]
+		if rel.Draft || rel.TagName == "" {
+			continue
+		}
+		assetName, err := spec.AssetName(rel.TagName, goos, goarch)
+		if err != nil {
+			continue
+		}
+		hasAsset := false
+		for _, a := range rel.Assets {
+			if a.Name == assetName {
+				hasAsset = true
+				break
+			}
+		}
+		if !hasAsset {
+			continue
+		}
+		out = append(out, VersionInfo{Version: rel.TagName, Prerelease: rel.Prerelease, PublishedAt: rel.PublishedAt})
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out, nil
+}
+
+// InstallVersion downloads and installs a specific release tag (for example v26.10.0 or 26.10.0).
+func (m *Manager) InstallVersion(ctx context.Context, name, version string) (*Installed, error) {
+	spec, ok := GetSpec(name)
+	if !ok {
+		return nil, fmt.Errorf("unknown core %q (available: %s)", name, strings.Join(ListSpecs(), ", "))
+	}
+	version = strings.TrimSpace(version)
+	if version == "" {
+		return nil, errors.New("version is required")
+	}
+	base := strings.TrimRight(m.APIBase, "/")
+	body, _, err := m.githubGet(ctx, base+"/repos/"+spec.Repo+"/releases?per_page=100")
+	if err != nil {
+		return nil, err
+	}
+	var list []release
+	if err := json.Unmarshal(body, &list); err != nil {
+		return nil, err
+	}
+	for i := range list {
+		rel := &list[i]
+		if rel.Draft || rel.TagName == "" || normalizeVersion(rel.TagName) != normalizeVersion(version) {
+			continue
+		}
+		return m.installRelease(ctx, name, spec, rel)
+	}
+	return nil, fmt.Errorf("%s: release %q not found on GitHub", name, version)
+}
+
+func (m *Manager) installRelease(ctx context.Context, name string, spec Spec, rel *release) (*Installed, error) {
+	goos, goarch := m.platform()
 	assetName, err := spec.AssetName(rel.TagName, goos, goarch)
 	if err != nil {
 		return nil, err
@@ -150,6 +246,15 @@ func (m *Manager) Install(ctx context.Context, name string) (*Installed, error) 
 	if err := os.Chmod(tmpBinPath, 0o755); err != nil {
 		return nil, err
 	}
+	// Keep the previous binary (different version) as a rollback backup.
+	if oldVer := m.Version(name); oldVer != "" && normalizeVersion(oldVer) != normalizeVersion(rel.TagName) {
+		if _, statErr := os.Stat(dst); statErr == nil {
+			if err := backupFile(dst, dst+".bak"); err != nil {
+				return nil, fmt.Errorf("%s: backup previous binary: %w", name, err)
+			}
+			_ = os.WriteFile(dst+".bak.version", []byte(oldVer+"\n"), 0o644)
+		}
+	}
 	if err := os.Rename(tmpBinPath, dst); err != nil {
 		return nil, err
 	}
@@ -163,6 +268,110 @@ func (m *Manager) Install(ctx context.Context, name string) (*Installed, error) 
 		return nil, err
 	}
 	return &Installed{Name: name, Version: rel.TagName, Path: dst}, nil
+}
+
+func backupFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".bak-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := io.Copy(tmp, in); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o755); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpName, dst); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}
+
+// BackupVersion returns the version saved for rollback, or "" when there is no backup.
+func (m *Manager) BackupVersion(name string) string {
+	if _, err := os.Stat(m.Path(name) + ".bak"); err != nil {
+		return ""
+	}
+	b, err := os.ReadFile(m.Path(name) + ".bak.version")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// Rollback swaps the installed core binary with the saved previous version (and keeps
+// the replaced binary as the new backup, so rollback can be undone).
+func (m *Manager) Rollback(ctx context.Context, name string) (*Installed, error) {
+	if _, ok := GetSpec(name); !ok {
+		return nil, fmt.Errorf("unknown core %q (available: %s)", name, strings.Join(ListSpecs(), ", "))
+	}
+	dst := m.Path(name)
+	bak := dst + ".bak"
+	if _, err := os.Stat(bak); err != nil {
+		return nil, fmt.Errorf("%s: резервная копия для отката не найдена", name)
+	}
+	readVersion := func(path string) string {
+		b, err := os.ReadFile(path + ".version")
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(string(b))
+	}
+	backupVer := readVersion(bak)
+	currentVer := readVersion(dst)
+	tmp := dst + ".rollback"
+	_ = os.Remove(tmp)
+	hadCurrent := false
+	if _, err := os.Stat(dst); err == nil {
+		if err := os.Rename(dst, tmp); err != nil {
+			return nil, err
+		}
+		hadCurrent = true
+	}
+	if err := os.Rename(bak, dst); err != nil {
+		if hadCurrent {
+			_ = os.Rename(tmp, dst)
+		}
+		return nil, err
+	}
+	if hadCurrent {
+		if err := os.Rename(tmp, bak); err != nil {
+			_ = os.Rename(dst, bak)
+			return nil, err
+		}
+	}
+	writeVersion := func(path, ver string) {
+		if ver == "" {
+			_ = os.Remove(path + ".version")
+			return
+		}
+		_ = os.WriteFile(path+".version", []byte(ver+"\n"), 0o644)
+	}
+	writeVersion(dst, backupVer)
+	if hadCurrent {
+		writeVersion(bak, currentVer)
+	} else {
+		_ = os.Remove(bak + ".version")
+	}
+	return &Installed{Name: name, Version: m.Version(name), Path: dst}, nil
 }
 
 func (m *Manager) githubGet(ctx context.Context, url string) ([]byte, int, error) {
@@ -181,7 +390,8 @@ func (m *Manager) githubGet(ctx context.Context, url string) ([]byte, int, error
 		return nil, 0, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	// The releases list with 100 entries (including long release notes) can exceed 10 MB.
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if err != nil {
 		return nil, resp.StatusCode, err
 	}

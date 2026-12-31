@@ -61,6 +61,8 @@ func New(d *sql.DB, a *auth.Service, p *panel.Service) *gin.Engine {
 	authed := api.Group("", s.requireAuth(auth.PurposeSession))
 	authed.GET("/cores", s.listCores)
 	authed.POST("/cores/:name/install", s.installCore)
+	authed.POST("/cores/:name/rollback", s.rollbackCore)
+	authed.GET("/cores/:name/versions", s.coreVersions)
 	authed.GET("/cores/:name/log", s.coreLog)
 	authed.POST("/xray/apply", s.applyXray)
 	authed.GET("/inbounds", s.listInbounds)
