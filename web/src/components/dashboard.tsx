@@ -553,14 +553,10 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
 
           <section className="rounded-[30px] border border-edge bg-glass shadow-[inset_0_1px_0_var(--hi),0_30px_60px_-28px_rgba(0,0,0,0.7)]">
             <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-7">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-display text-[22px] leading-tight tracking-[-0.02em] sm:text-[28px]">
-                  {current.title}
-                </h1>
-                <InfoHint title={current.title} className="mt-1">
-                  {current.description}
-                </InfoHint>
-              </div>
+              <h1 className="font-display text-[22px] leading-tight tracking-[-0.02em] sm:text-[28px]">
+                {current.title}
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{current.description}</p>
             </div>
 
             <div key={section} className="page-enter px-4 pb-5 sm:px-7 sm:pb-7">
