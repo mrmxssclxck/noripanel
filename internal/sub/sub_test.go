@@ -441,11 +441,14 @@ func TestTrojanVMessAndXrayFormat(t *testing.T) {
 	if err := json.Unmarshal(xr.Body, &xrParsed); err != nil {
 		t.Fatalf("xray profile JSON: %v", err)
 	}
-	if len(xrParsed.Inbounds) != 2 || len(xrParsed.Outbounds) != 3 {
+	if len(xrParsed.Inbounds) != 2 || len(xrParsed.Outbounds) != 4 {
 		t.Fatalf("xray profile shape: inbounds=%d outbounds=%d", len(xrParsed.Inbounds), len(xrParsed.Outbounds))
 	}
-	if xrParsed.Outbounds[0].Protocol != "trojan" || xrParsed.Outbounds[1].Protocol != "vmess" || xrParsed.Outbounds[2].Tag != "direct" {
+	if xrParsed.Outbounds[0].Protocol != "trojan" || xrParsed.Outbounds[1].Protocol != "vmess" || xrParsed.Outbounds[2].Tag != "direct" || xrParsed.Outbounds[3].Tag != "block" {
 		t.Errorf("xray profile outbounds: %+v", xrParsed.Outbounds)
+	}
+	if !strings.Contains(string(xr.Body), `"3478,5349,19302-19309"`) {
+		t.Errorf("xray profile missing WebRTC STUN block rule")
 	}
 	servers, _ := xrParsed.Outbounds[0].Settings["servers"].([]any)
 	srv, _ := servers[0].(map[string]any)
@@ -493,6 +496,11 @@ func TestTUICHysteria2Formats(t *testing.T) {
 			t.Errorf("clash output missing %q\n%s", want, cb)
 		}
 	}
+	for _, want := range []string{"DST-PORT,3478,REJECT", "DST-PORT,5349,REJECT", "DST-PORT,19302,REJECT", "DST-PORT,19309,REJECT"} {
+		if !strings.Contains(cb, want) {
+			t.Errorf("clash output missing WebRTC block rule %q", want)
+		}
+	}
 	// Xray client profile cannot express TUIC/Hysteria2: they are omitted, direct remains.
 	xr, err := Render(FormatXray, nodes)
 	if err != nil {
@@ -503,7 +511,7 @@ func TestTUICHysteria2Formats(t *testing.T) {
 			Tag string `json:"tag"`
 		} `json:"outbounds"`
 	}
-	if err := json.Unmarshal(xr.Body, &parsed); err != nil || len(parsed.Outbounds) != 1 || parsed.Outbounds[0].Tag != "direct" {
-		t.Errorf("xray profile should contain only direct for sing-box-only nodes: %s", xr.Body)
+	if err := json.Unmarshal(xr.Body, &parsed); err != nil || len(parsed.Outbounds) != 2 || parsed.Outbounds[0].Tag != "direct" || parsed.Outbounds[1].Tag != "block" {
+		t.Errorf("xray profile should contain only direct + block for sing-box-only nodes: %s", xr.Body)
 	}
 }

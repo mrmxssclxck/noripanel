@@ -403,6 +403,10 @@ func renderClash(nodes []Node, opts RenderOptions) ([]byte, error) {
 	for _, cidr := range []string{"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"} {
 		b.WriteString("  - IP-CIDR," + cidr + ",DIRECT,no-resolve\n")
 	}
+	// Block WebRTC STUN/TURN ports to prevent public IP disclosure via WebRTC leak tests.
+	for _, port := range []string{"3478", "5349", "19302", "19303", "19304", "19305", "19306", "19307", "19308", "19309"} {
+		b.WriteString("  - DST-PORT," + port + ",REJECT\n")
+	}
 	if opts.BlockAds {
 		b.WriteString("  - GEOSITE,category-ads-all,REJECT\n")
 	}
@@ -521,12 +525,13 @@ func renderXray(nodes []Node, opts RenderOptions) ([]byte, error) {
 		outbounds = append(outbounds, out)
 	}
 	outbounds = append(outbounds, map[string]any{"tag": "direct", "protocol": "freedom", "settings": map[string]any{}})
-	if opts.BlockAds {
-		outbounds = append(outbounds, map[string]any{"tag": "block", "protocol": "blackhole", "settings": map[string]any{}})
-	}
+	outbounds = append(outbounds, map[string]any{"tag": "block", "protocol": "blackhole", "settings": map[string]any{}})
 	rules := []map[string]any{{
 		"type": "field", "outboundTag": "direct",
 		"ip": []string{"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10"},
+	}, {
+		// Block WebRTC STUN/TURN UDP traffic to prevent public IP disclosure via WebRTC leaks.
+		"type": "field", "outboundTag": "block", "network": "udp", "port": "3478,5349,19302-19309",
 	}}
 	domainStrategy := "AsIs"
 	if opts.BlockAds {

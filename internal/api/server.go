@@ -45,6 +45,10 @@ func New(d *sql.DB, a *auth.Service, p *panel.Service) *gin.Engine {
 	r.Use(gin.Recovery())
 	r.Use(securityMiddleware(panelBase))
 
+	r.GET("/webrtc-guard.js", func(c *gin.Context) {
+		c.Header("Cache-Control", "public, max-age=86400")
+		c.Data(http.StatusOK, "application/javascript; charset=utf-8", web.WebRTCGuard)
+	})
 	api := r.Group(panelBase + "/api")
 	api.GET("/health", s.health)
 	api.POST("/auth/login", s.login)
@@ -120,7 +124,7 @@ func securityMiddleware(panelBase string) gin.HandlerFunc {
 		c.Header("X-Content-Type-Options", "nosniff")
 		c.Header("X-Frame-Options", "DENY")
 		c.Header("Referrer-Policy", "same-origin")
-		c.Header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		c.Header("Permissions-Policy", "camera=(), microphone=(), display-capture=(), geolocation=(), usb=()")
 		c.Header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
 			c.Header("Strict-Transport-Security", "max-age=31536000")
@@ -461,6 +465,18 @@ func (s *Server) status(c *gin.Context) {
 	})
 }
 
+func injectWebRTCGuard(html string) []byte {
+	const tag = `<script src="/webrtc-guard.js"></script>`
+	lower := strings.ToLower(html)
+	if idx := strings.Index(lower, "<head"); idx != -1 {
+		if end := strings.IndexByte(html[idx:], '>'); end != -1 {
+			pos := idx + end + 1
+			return []byte(html[:pos] + tag + html[pos:])
+		}
+	}
+	return []byte(tag + html)
+}
+
 func (s *Server) serveStatic(r *gin.Engine, panelBase string) {
 	dist, err := fs.Sub(web.Dist, "dist")
 	if err != nil {
@@ -521,7 +537,7 @@ func (s *Server) serveStatic(r *gin.Engine, panelBase string) {
 		// Root domain behaves like a plain static website.
 		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
 			c.Header("Cache-Control", "no-store")
-			c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(s.panel.StubHTML()))
+			c.Data(http.StatusOK, "text/html; charset=utf-8", injectWebRTCGuard(s.panel.StubHTML()))
 			return
 		}
 		http.NotFound(c.Writer, c.Request)

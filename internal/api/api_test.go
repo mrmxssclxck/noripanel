@@ -354,6 +354,13 @@ func TestStaticServing(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Nori Digital") || strings.Contains(rec.Body.String(), "<title>NoriPanel</title>") {
 		t.Errorf("GET / = %d, body=%q", rec.Code, rec.Body.String())
 	}
+	if !strings.Contains(rec.Body.String(), `/webrtc-guard.js`) {
+		t.Errorf("decoy page must include WebRTC guard script")
+	}
+	rec = do(t, h, http.MethodGet, "/webrtc-guard.js", nil, "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "RTCPeerConnection") {
+		t.Errorf("webrtc guard script = %d, body=%.80q", rec.Code, rec.Body.String())
+	}
 	// Unknown site paths also fall back to the decoy site.
 	rec = do(t, h, http.MethodGet, "/some/client/route", nil, "")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Nori Digital") {
