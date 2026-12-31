@@ -320,12 +320,15 @@ export function InboundsCard({ tick, onChanged }: Props) {
                 </div>
               </>
             )}
-            {(protocol === "vless-xhttp-reality" || protocol === "vless-xhttp-tls" || protocol === "vless-ws-tls") && (
+            {(protocol === "vless-xhttp-reality" ||
+              protocol === "vless-xhttp-tls" ||
+              protocol === "vless-ws-tls" ||
+              protocol === "vmess-ws-tls") && (
               <div className="space-y-2">
                 <Label htmlFor="ib-path">Путь</Label>
                 <Input
                   id="ib-path"
-                  placeholder={protocol === "vless-ws-tls" ? "/ws" : "/xhttp"}
+                  placeholder={protocol === "vless-ws-tls" || protocol === "vmess-ws-tls" ? "/ws" : "/xhttp"}
                   {...form.register("path")}
                 />
               </div>

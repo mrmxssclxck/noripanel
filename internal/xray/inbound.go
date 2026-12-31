@@ -171,18 +171,22 @@ func BuildInboundConfig(protocol string, opts InboundOptions) (InboundConfig, er
 			c.Path = path
 			c.Mode = "auto"
 		}
-	case ProtocolVLESSXHTTPTLS, ProtocolVMessWSTLS:
+	case ProtocolVLESSXHTTPTLS:
 		domain, path, err := tlsDomainPath(opts, DefaultXHTTPPath)
 		if err != nil {
 			return c, err
 		}
 		c.Domain, c.Path = domain, path
-		if protocol == ProtocolVLESSXHTTPTLS {
-			c.Mode = "auto"
-			if err := fillCDN(&c, opts); err != nil {
-				return c, err
-			}
+		c.Mode = "auto"
+		if err := fillCDN(&c, opts); err != nil {
+			return c, err
 		}
+	case ProtocolVMessWSTLS:
+		domain, path, err := tlsDomainPath(opts, DefaultWSPath)
+		if err != nil {
+			return c, err
+		}
+		c.Domain, c.Path = domain, path
 	case ProtocolVLESSWSTLS:
 		domain, path, err := tlsDomainPath(opts, DefaultWSPath)
 		if err != nil {

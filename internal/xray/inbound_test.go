@@ -62,6 +62,20 @@ func TestBuildInboundConfigWSTLS(t *testing.T) {
 	}
 }
 
+func TestBuildInboundConfigVMessWSTLS(t *testing.T) {
+	cfg, err := BuildInboundConfig(ProtocolVMessWSTLS, InboundOptions{Domain: "example.com"})
+	if err != nil {
+		t.Fatalf("BuildInboundConfig vmess-ws-tls: %v", err)
+	}
+	if cfg.Domain != "example.com" || cfg.Path != DefaultWSPath {
+		t.Errorf("vmess-ws-tls default path = %q, want %q", cfg.Path, DefaultWSPath)
+	}
+	custom, err := BuildInboundConfig(ProtocolVMessWSTLS, InboundOptions{Domain: "example.com", Path: "/vm"})
+	if err != nil || custom.Path != "/vm" {
+		t.Errorf("vmess-ws-tls custom path = %q, err=%v", custom.Path, err)
+	}
+}
+
 func TestBuildInboundConfigXHTTPTLS(t *testing.T) {
 	if _, err := BuildInboundConfig(ProtocolVLESSXHTTPTLS, InboundOptions{}); err == nil {
 		t.Error("xhttp-tls without domain must fail")

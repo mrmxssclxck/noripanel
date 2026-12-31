@@ -20,7 +20,17 @@ var migrations = []migration{
 	{2, schemaV2},
 	{3, schemaV3},
 	{4, schemaV4},
+	{5, schemaV5},
 }
+
+// VMess WS + TLS inbounds created before the fix used the XHTTP default path /xhttp.
+const schemaV5 = `
+UPDATE inbounds
+SET config = json_set(config, '$.path', '/ws')
+WHERE protocol = 'vmess-ws-tls'
+  AND json_valid(config)
+  AND json_extract(config, '$.path') = '/xhttp';
+`
 
 const schemaV3 = `
 ALTER TABLE users ADD COLUMN traffic_reset_at TEXT;
