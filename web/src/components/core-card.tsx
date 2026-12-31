@@ -137,8 +137,18 @@ export function CoreCard({ tick, onChanged }: Props) {
           <div className="text-sm font-medium">Обновление панели</div>
           {update && (
             <p className="text-sm text-muted-foreground">
-              Установлена {update.current}; последняя — {update.latest}
-              {update.available ? "" : " (обновление не требуется)"}
+              {update.no_release ? (
+                <>
+                  Установлена {update.current}; на GitHub пока нет опубликованных релизов
+                  {update.latest ? ` (последний тег: ${update.latest})` : ""}. Автообновление станет доступно после
+                  публикации релиза с файлами nori-linux-amd64 и nori-linux-arm64.
+                </>
+              ) : (
+                <>
+                  Установлена {update.current}; последняя — {update.latest}
+                  {update.available ? "" : " (обновление не требуется)"}
+                </>
+              )}
             </p>
           )}
           <div className="flex flex-wrap gap-2">

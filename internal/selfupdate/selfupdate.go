@@ -32,6 +32,9 @@ type Result struct {
 	Path    string
 }
 
+// ErrNoReleases is returned when the repository has no published GitHub releases.
+var ErrNoReleases = errors.New("github: no releases published")
+
 type Client struct {
 	Repo    string
 	Token   string
@@ -72,9 +75,8 @@ func AssetName(goos, goarch string) (string, error) {
 	return "", fmt.Errorf("unsupported architecture %q", goarch)
 }
 
-func (c *Client) Latest(ctx context.Context) (*Release, error) {
-	base := strings.TrimRight(c.APIBase, "/")
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/repos/"+c.Repo+"/releases/latest", nil)
+func (c *Client) get(ctx context.Context, url string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -84,14 +86,31 @@ func (c *Client) Latest(ctx context.Context) (*Release, error) {
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
-	resp, err := c.httpClient().Do(req)
+	return c.httpClient().Do(req)
+}
+
+func httpError(resp *http.Response) error {
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+	return fmt.Errorf("github api: %s: %s", resp.Status, strings.TrimSpace(string(body)))
+}
+
+// Latest returns the latest published release. When /releases/latest returns 404
+// (for example, the repository has only prereleases or no releases at all), it falls
+// back to the releases list and returns ErrNoReleases if there are none.
+func (c *Client) Latest(ctx context.Context) (*Release, error) {
+	base := strings.TrimRight(c.APIBase, "/")
+	resp, err := c.get(ctx, base+"/repos/"+c.Repo+"/releases/latest")
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 512))
+		resp.Body.Close()
+		return c.latestFromList(ctx)
+	}
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, fmt.Errorf("github api: %s: %s", resp.Status, strings.TrimSpace(string(body)))
+		return nil, httpError(resp)
 	}
 	var rel Release
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&rel); err != nil {
@@ -101,6 +120,49 @@ func (c *Client) Latest(ctx context.Context) (*Release, error) {
 		return nil, errors.New("github api: release has no tag")
 	}
 	return &rel, nil
+}
+
+func (c *Client) latestFromList(ctx context.Context) (*Release, error) {
+	base := strings.TrimRight(c.APIBase, "/")
+	resp, err := c.get(ctx, base+"/repos/"+c.Repo+"/releases?per_page=1")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, httpError(resp)
+	}
+	var list []Release
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&list); err != nil {
+		return nil, err
+	}
+	if len(list) == 0 || list[0].TagName == "" {
+		return nil, ErrNoReleases
+	}
+	return &list[0], nil
+}
+
+// LatestTag returns the newest git tag name (or "" when the repository has no tags).
+func (c *Client) LatestTag(ctx context.Context) (string, error) {
+	base := strings.TrimRight(c.APIBase, "/")
+	resp, err := c.get(ctx, base+"/repos/"+c.Repo+"/tags?per_page=1")
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", httpError(resp)
+	}
+	var tags []struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&tags); err != nil {
+		return "", err
+	}
+	if len(tags) == 0 {
+		return "", nil
+	}
+	return tags[0].Name, nil
 }
 
 func (c *Client) AssetFor(rel *Release, goos, goarch string) (*Asset, error) {

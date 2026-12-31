@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -74,6 +75,41 @@ func (u *updateServer) start(t *testing.T) *httptest.Server {
 	srv = httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+func TestLatestFallsBackWhenNoLatestRelease(t *testing.T) {
+	var mode string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/test/nori/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"message":"Not Found"}`))
+	})
+	mux.HandleFunc("/repos/test/nori/releases", func(w http.ResponseWriter, r *http.Request) {
+		if mode == "empty" {
+			_, _ = w.Write([]byte(`[]`))
+			return
+		}
+		_, _ = w.Write([]byte(`[{"tag_name":"v0.2.0","assets":[{"name":"nori-linux-amd64"}]}]`))
+	})
+	mux.HandleFunc("/repos/test/nori/tags", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[{"name":"v0.2.0"}]`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	c := &Client{Repo: "test/nori", APIBase: srv.URL, HTTP: srv.Client()}
+
+	rel, err := c.Latest(context.Background())
+	if err != nil || rel.TagName != "v0.2.0" || len(rel.Assets) != 1 {
+		t.Fatalf("fallback Latest = %+v, err=%v", rel, err)
+	}
+	mode = "empty"
+	if _, err := c.Latest(context.Background()); !errors.Is(err, ErrNoReleases) {
+		t.Fatalf("empty releases error = %v, want ErrNoReleases", err)
+	}
+	tag, err := c.LatestTag(context.Background())
+	if err != nil || tag != "v0.2.0" {
+		t.Fatalf("LatestTag = %q, err=%v", tag, err)
+	}
 }
 
 func TestUpdateReplacesBinary(t *testing.T) {

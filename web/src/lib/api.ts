@@ -168,6 +168,7 @@ export type UpdateInfo = {
   current: string;
   latest: string;
   available: boolean;
+  no_release?: boolean;
   updated?: boolean;
   restarting?: boolean;
 };

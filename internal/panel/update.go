@@ -23,6 +23,7 @@ type UpdateInfo struct {
 	Current    string `json:"current"`
 	Latest     string `json:"latest"`
 	Available  bool   `json:"available"`
+	NoRelease  bool   `json:"no_release,omitempty"`
 	Updated    bool   `json:"updated,omitempty"`
 	Restarting bool   `json:"restarting,omitempty"`
 }
@@ -50,8 +51,18 @@ func (s *Service) updateClient() *selfupdate.Client {
 
 // CheckUpdate compares the running version with the latest GitHub release.
 func (s *Service) CheckUpdate(ctx context.Context) (*UpdateInfo, error) {
-	rel, err := s.updateClient().Latest(ctx)
+	client := s.updateClient()
+	rel, err := client.Latest(ctx)
 	if err != nil {
+		if errors.Is(err, selfupdate.ErrNoReleases) {
+			tag, _ := client.LatestTag(ctx)
+			return &UpdateInfo{
+				Current:   config.Version,
+				Latest:    tag,
+				Available: false,
+				NoRelease: true,
+			}, nil
+		}
 		return nil, err
 	}
 	return &UpdateInfo{
