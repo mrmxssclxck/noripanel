@@ -2,7 +2,8 @@ import { useEffect, useId, useState } from "react";
 
 import { api, errorMessage, type SystemMetrics } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const HISTORY_KEY = "nori-sys-history-v1";
@@ -277,8 +278,13 @@ export function SystemCard({ tick }: { tick: number }) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>Ресурсы сервера</CardTitle>
-        <CardDescription>CPU, память, диск и сеть — живые графики за последние 4 минуты, обновление каждые 4 секунды.</CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Ресурсы сервера
+          <InfoHint title="Ресурсы сервера">
+            CPU, память, диск и сеть — живые графики за последние 4 минуты, обновление каждые 4 секунды. История хранится
+            в пределах сессии браузера.
+          </InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (

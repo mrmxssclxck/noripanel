@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { api, errorMessage, type TelegramConfig } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -86,11 +87,13 @@ export function TelegramCard({ tick, onChanged }: Props) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>Telegram-бот</CardTitle>
-        <CardDescription>
-          Уведомления: вход в панель, перезапуск Xray после падения, ежедневная сводка трафика. Команды в чате (только для
-          указанных chat_id): /status, /users, /new &lt;имя&gt; [лимит ГиБ], /sub &lt;id|имя&gt;, /restart.
-        </CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Telegram-бот
+          <InfoHint title="Telegram-бот">
+            Уведомления: вход в панель, перезапуск Xray после падения, ежедневная сводка трафика. Команды в чате (только
+            для указанных chat_id): /status, /users, /new &lt;имя&gt; [лимит ГиБ], /sub &lt;id|имя&gt;, /restart.
+          </InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (

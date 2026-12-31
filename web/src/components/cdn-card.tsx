@@ -5,7 +5,8 @@ import { z } from "zod";
 
 import { api, errorMessage, type Inbound, type InboundInput } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -109,11 +110,13 @@ export function CdnCard({ tick, onChanged }: Props) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>CDN (VLESS + TLS)</CardTitle>
-        <CardDescription>
-          Инбаунд за HTTP(S)-CDN: Cloudflare, Selectel, Yandex Cloud, Timeweb, Mail Cloud и другими. Origin остаётся на
-          VPS, клиенты подключаются к CDN-домену на порту 443.
-        </CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          CDN (VLESS + TLS)
+          <InfoHint title="CDN-инбаунд">
+            Инбаунд за HTTP(S)-CDN: Cloudflare, Selectel, Yandex Cloud, Timeweb, Mail Cloud и другими. Origin остаётся на
+            VPS, клиенты подключаются к CDN-домену на порту 443.
+          </InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (
@@ -128,7 +131,20 @@ export function CdnCard({ tick, onChanged }: Props) {
         )}
 
         <div className="space-y-2 rounded-lg border p-3">
-          <Label>CDN-провайдер</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label>CDN-провайдер</Label>
+            <InfoHint title={`CDN: ${currentProvider.label}`}>
+              <span className="block">{currentProvider.hint}</span>
+              <span className="mt-2 block">Порядок настройки:</span>
+              <span className="mt-1 block space-y-1">
+                <span className="block">1. Выпустите сертификат для origin-домена (вкладка «TLS-сертификаты» ниже) — DNS origin-домена должен указывать на этот VPS.</span>
+                <span className="block">2. В CDN создайте ресурс/дистрибутив: origin = HTTPS + origin-домен и порт инбаунда, публичный домен CDN = поле «CDN-домен».</span>
+                <span className="block">3. У CDN должен быть включён HTTPS на edge, передача WebSocket/HTTP2 на origin и отключён кэш/буферизация для пути инбаунда.</span>
+                <span className="block">4. Для российских CDN обычно стабильнее VLESS + WS + TLS; XHTTP + TLS используйте, если CDN поддерживает HTTP/2 streaming POST.</span>
+                <span className="block">5. Клиентская ссылка подписки будет указывать на CDN-домен и порт CDN; origin-порт наружу можно закрыть файрволом для CDN IP.</span>
+              </span>
+            </InfoHint>
+          </div>
           <Select value={provider} onValueChange={setProvider}>
             <SelectTrigger className="sm:w-72">
               <SelectValue />
@@ -141,14 +157,6 @@ export function CdnCard({ tick, onChanged }: Props) {
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">{currentProvider.hint}</p>
-          <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
-            <li>Выпустите сертификат для origin-домена (вкладка «TLS-сертификаты» ниже) — DNS origin-домена должен указывать на этот VPS.</li>
-            <li>В CDN создайте ресурс/дистрибутив: origin = HTTPS + origin-домен и порт инбаунда, публичный домен CDN = поле «CDN-домен».</li>
-            <li>У CDN должен быть включён HTTPS на edge, передача WebSocket/HTTP2 на origin и отключён кэш/буферизация для пути инбаунда.</li>
-            <li>Для российских CDN обычно стабильнее VLESS + WS + TLS; XHTTP + TLS используйте, если CDN поддерживает HTTP/2 streaming POST.</li>
-            <li>Клиентская ссылка подписки будет указывать на CDN-домен и порт CDN; origin-порт наружу можно закрыть файрволом для CDN IP.</li>
-          </ol>
         </div>
 
         {list.length > 0 && (

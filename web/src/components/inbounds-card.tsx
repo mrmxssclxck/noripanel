@@ -6,7 +6,8 @@ import { z } from "zod";
 import { api, errorMessage, type Inbound, type InboundInput } from "@/lib/api";
 import { formatBytes, PROTOCOL_LABELS } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -217,10 +218,12 @@ export function InboundsCard({ tick, onChanged }: Props) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>Инбаунды</CardTitle>
-        <CardDescription>
-          Протоколы Xray, sing-box и mtg. Изменения проверяются и применяются перезапуском соответствующего ядра.
-        </CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Инбаунды
+          <InfoHint title="Инбаунды">
+            Протоколы Xray, sing-box и mtg. Изменения проверяются и применяются перезапуском соответствующего ядра.
+          </InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {error && (
@@ -451,7 +454,19 @@ export function InboundsCard({ tick, onChanged }: Props) {
         </form>
 
         <div className="space-y-3 rounded-lg border p-4">
-          <div className="text-sm font-medium">Маршрутизация и блокировки</div>
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            Маршрутизация и блокировки
+            <InfoHint title="Маршрутизация">
+              GeoIP/GeoSite требуют geoip.dat и geosite.dat в каталоге ядер (устанавливаются вместе с Xray: nori core
+              install xray). На сервере правило <code>geoip:ru → direct</code> выпускает трафик из этого VPS (IP остаётся
+              IP VPS). Для split-tunneling на устройстве правила также добавляются в клиентские профили Clash/Mihomo и
+              Xray (<code>?format=clash</code>, <code>?format=xray</code>). Если настроен каскад (указан входной узел RU),
+              клиентские профили всегда отправляют российские адреса напрямую с устройства, а остальной трафик — через
+              RU-релей на этот VPS (Финляндия); настройка «GeoIP напрямую» в этом режиме не учитывается. Без каскада
+              действуют правила маршрутизации выше. Для Hysteria2/TUIC/Naive/MASQUE серверные geo-правила не применяются;
+              в Happ/v2rayNG маршрутизацию нужно включить в настройках приложения.
+            </InfoHint>
+          </div>
           <div className="flex flex-wrap items-center gap-4 text-sm">
             <label className="flex items-center gap-2">
               <input
@@ -485,16 +500,6 @@ export function InboundsCard({ tick, onChanged }: Props) {
             </Button>
           </div>
           {routingNotice && <p className="text-sm text-muted-foreground">{routingNotice}</p>}
-          <p className="text-xs text-muted-foreground">
-            GeoIP/GeoSite требуют geoip.dat и geosite.dat в каталоге ядер (устанавливаются вместе с Xray: nori core install xray).
-            На сервере правило <code>geoip:ru → direct</code> выпускает трафик из этого VPS (IP остаётся IP VPS). Для
-            split-tunneling на устройстве правила также добавляются в клиентские профили Clash/Mihomo и Xray
-            (<code>?format=clash</code>, <code>?format=xray</code>). Если настроен каскад (указан входной узел RU),
-            клиентские профили всегда отправляют российские адреса напрямую с устройства, а остальной трафик — через
-            RU-релей на этот VPS (Финляндия); настройка «GeoIP напрямую» в этом режиме не учитывается. Без каскада
-            действуют правила маршрутизации выше. Для Hysteria2/TUIC/Naive/MASQUE серверные geo-правила
-            не применяются; в Happ/v2rayNG маршрутизацию нужно включить в настройках приложения.
-          </p>
         </div>
       </CardContent>
     </Card>

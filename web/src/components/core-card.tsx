@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 
 import { api, errorMessage, type Core, type CoreVersion, type UpdateInfo } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -176,8 +177,12 @@ export function CoreCard({ tick, onChanged }: Props) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Ядро Xray</CardTitle>
-        <CardDescription>Загрузка с проверкой SHA-256, валидация конфига и запуск процесса.</CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Ядро Xray
+          <InfoHint title="Ядро Xray">
+            Загрузка с проверкой SHA-256, валидация конфига и запуск процесса.
+          </InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (
@@ -230,7 +235,14 @@ export function CoreCard({ tick, onChanged }: Props) {
 
         <div className="space-y-3 border-t pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-sm font-medium">Версии Xray с GitHub</div>
+            <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+              Версии Xray с GitHub
+              <InfoHint title="Версии Xray">
+                Список версий берётся из GitHub Releases XTLS/Xray-core. Перед сменой версии текущий бинарник
+                сохраняется как резервная копия: после установки конфиг проверяется, Xray перезапускается, при ошибке
+                запуска выполняется автоматический откат.
+              </InfoHint>
+            </div>
             <Button variant="ghost" size="sm" onClick={() => void loadVersions()} disabled={versionsLoading || busy !== ""}>
               {versionsLoading ? "Загрузка…" : "Обновить список"}
             </Button>
@@ -274,11 +286,6 @@ export function CoreCard({ tick, onChanged }: Props) {
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Список версий берётся из GitHub Releases XTLS/Xray-core. Перед сменой версии текущий бинарник сохраняется
-            как резервная копия: после установки конфиг проверяется, Xray перезапускается, при ошибке запуска выполняется
-            автоматический откат.
-          </p>
         </div>
 
         <div className="space-y-2 border-t pt-4">

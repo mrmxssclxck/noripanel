@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 
 import { api, errorMessage, type CheckResult } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const KIND_LABELS: Record<string, string> = {
@@ -62,11 +63,13 @@ export function ChecksCard({ tick }: { tick: number }) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>Проверки</CardTitle>
-        <CardDescription>
-          Доступность TCP-портов, валидность TLS-цепочки, доступность SNI для REALITY и DNS для TUIC/Hysteria2. История
-          последних проверок загружается при открытии панели; её можно очистить кнопкой ниже.
-        </CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Проверки
+          <InfoHint title="Проверки">
+            Доступность TCP-портов, валидность TLS-цепочки, доступность SNI для REALITY и DNS для TUIC/Hysteria2. История
+            последних проверок загружается при открытии панели; её можно очистить кнопкой ниже.
+          </InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (

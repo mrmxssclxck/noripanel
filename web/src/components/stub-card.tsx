@@ -5,7 +5,8 @@ import { z } from "zod";
 
 import { api, errorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -82,12 +83,17 @@ export function StubCard({ tick, onChanged }: Props) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>Заглушка сайта</CardTitle>
-        <CardDescription>
-          HTML-страница, которая открывается по корню домена (<code>/</code>). Панель остаётся доступна только по
-          секретному пути <code>/panel/&lt;код&gt;/</code>. Сейчас:{" "}
-          <span className="font-medium">{custom ? "своя заглушка" : "стандартная заглушка"}</span>.
-        </CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Заглушка сайта
+          <InfoHint title="Заглушка сайта">
+            HTML-страница, которая открывается по корню домена (<code>/</code>). Панель остаётся доступна только по
+            секретному пути <code>/panel/&lt;код&gt;/</code>. Сейчас:{" "}
+            <span className="font-semibold text-foreground">
+              {custom ? "своя заглушка" : "стандартная заглушка"}
+            </span>
+            .
+          </InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (
@@ -104,7 +110,14 @@ export function StubCard({ tick, onChanged }: Props) {
         <form onSubmit={onSubmit} className="space-y-3" noValidate>
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor="stub-html">HTML-код страницы</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Label htmlFor="stub-html">HTML-код страницы</Label>
+                <InfoHint title="HTML-заглушка">
+                  Можно использовать HTML, CSS и встроенные стили. Внешние скрипты и ресурсы не подключаются из-за CSP
+                  панели — размещайте стили внутри <code>&lt;style&gt;</code>. Пустое сохранение или кнопка сброса
+                  возвращает стандартную страницу.
+                </InfoHint>
+              </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 <a href="/" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
                   Открыть сайт
@@ -124,11 +137,6 @@ export function StubCard({ tick, onChanged }: Props) {
             {form.formState.errors.html && (
               <p className="text-sm text-destructive">{form.formState.errors.html.message}</p>
             )}
-            <p className="text-xs text-muted-foreground">
-              Можно использовать HTML, CSS и встроенные стили. Внешние скрипты и ресурсы не подключаются из-за CSP панели —
-              размещайте стили внутри <code>&lt;style&gt;</code>. Пустое сохранение или кнопка сброса возвращает стандартную
-              страницу.
-            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy}>

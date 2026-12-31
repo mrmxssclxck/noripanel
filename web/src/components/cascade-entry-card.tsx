@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { api, errorMessage, type CascadeInput, type CascadeSettings } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -163,12 +164,14 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>Каскад: входной узел (RU) → этот сервер по SSH</CardTitle>
-        <CardDescription>
-          Схема: Пользователь → RU-VPS → (SSH-туннель) → этот VPS с NoriPanel → интернет. На RU-сервере панель не нужна:
-          он сам подключается по SSH к этому серверу, TCP-порты идут через SSH direct-tcpip, UDP — через локальный
-          UDP-over-SSH агент панели.
-        </CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Каскад: входной узел (RU) → этот сервер по SSH
+          <InfoHint title="Схема каскада">
+            Схема: Пользователь → RU-VPS → (SSH-туннель) → этот VPS с NoriPanel → интернет. На RU-сервере панель не
+            нужна: он сам подключается по SSH к этому серверу, TCP-порты идут через SSH direct-tcpip, UDP — через
+            локальный UDP-over-SSH агент панели.
+          </InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (
@@ -247,14 +250,15 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
         </Button>
 
         <div className="space-y-3 rounded-lg border border-primary/25 bg-primary/[0.03] p-3 sm:p-4">
-          <div className="text-sm font-medium">Быстрая настройка RU-сервера по паролю</div>
-          <p className="text-xs text-muted-foreground">
-            Панель один раз подключится к RU-серверу по SSH как <code>{entrySSHUser.trim() || "root"}</code> (порт{" "}
-            {entrySSHPort || 22}) с паролем, сгенерирует ed25519-ключ, добавит его в <code>authorized_keys</code> этого
-            сервера, установит{" "}
-            <code>nori</code> и запустит <code>nori-relay.service</code>. Пароль используется только для подключения и не
-            сохраняется в БД и логах.
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            Быстрая настройка RU-сервера по паролю
+            <InfoHint title="Быстрая настройка">
+              Панель один раз подключится к RU-серверу по SSH как <code>{entrySSHUser.trim() || "root"}</code> (порт{" "}
+              {entrySSHPort || 22}) с паролем, сгенерирует ed25519-ключ, добавит его в <code>authorized_keys</code> этого
+              сервера, установит <code>nori</code> и запустит <code>nori-relay.service</code>. Пароль используется только
+              для подключения и не сохраняется в БД и логах.
+            </InfoHint>
+          </div>
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-full space-y-2 sm:w-72">
               <Label htmlFor="cascade-entry-password">Пароль SSH на RU-сервере</Label>

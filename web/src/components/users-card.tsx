@@ -14,7 +14,8 @@ import {
 } from "@/lib/api";
 import { formatBytes, formatDate, PROTOCOL_LABELS } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -347,12 +348,14 @@ export function UsersCard({ tick, onChanged }: Props) {
     <>
       <Card className="md:col-span-2">
         <CardHeader>
-          <CardTitle>Пользователи</CardTitle>
-        <CardDescription>
-          Лимит трафика и срок действия проверяются каждые 30 секунд; превысивший лимит отключается без перезапуска Xray.
-          Единая подписка <code>/sub/&lt;token&gt;</code> отдаёт конфиг под sing-box, v2rayN/URI и Mihomo/Clash.
-        </CardDescription>
-      </CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            Пользователи
+            <InfoHint title="Пользователи">
+              Лимит трафика и срок действия проверяются каждые 30 секунд; превысивший лимит отключается без перезапуска
+              Xray. Единая подписка <code>/sub/&lt;token&gt;</code> отдаёт конфиг под sing-box, v2rayN/URI и Mihomo/Clash.
+            </InfoHint>
+          </CardTitle>
+        </CardHeader>
       <CardContent className="space-y-6">
         {error && (
           <Alert variant="destructive">
@@ -667,7 +670,15 @@ export function UsersCard({ tick, onChanged }: Props) {
             </div>
 
             <div className="space-y-2">
-              <Label>Ссылка подписки</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Label>Ссылка подписки</Label>
+                <InfoHint title="Подписка">
+                  Отсканируйте QR в приложении (v2rayNG, Hiddify, NekoBox, Mihomo и т.д.) — подписка подключит все
+                  включённые протоколы в формате, который поддерживает клиент. Нажмите на QR-код, чтобы увеличить его.
+                  Формат можно задать явно: <code>?format=sing-box</code>, <code>?format=clash</code> или{" "}
+                  <code>?format=v2ray</code>.
+                </InfoHint>
+              </div>
               <div className="flex flex-wrap items-center gap-4">
                 {links.subscription_qr && (
                   <button
@@ -687,12 +698,6 @@ export function UsersCard({ tick, onChanged }: Props) {
                       {copied === "sub" ? "Скопировано" : "Копировать"}
                     </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Отсканируйте QR в приложении (v2rayNG, Hiddify, NekoBox, Mihomo и т.д.) — подписка подключит все
-                    включённые протоколы в формате, который поддерживает клиент. Нажмите на QR-код, чтобы увеличить его.
-                    Формат можно задать явно: <code>?format=sing-box</code>, <code>?format=clash</code> или{" "}
-                    <code>?format=v2ray</code>.
-                  </p>
                 </div>
               </div>
             </div>
@@ -757,11 +762,13 @@ export function UsersCard({ tick, onChanged }: Props) {
         )}
 
         <div className="space-y-3 rounded-lg border p-4">
-          <div className="text-sm font-medium">Адрес сервера для подписок</div>
-          <p className="text-sm text-muted-foreground">
-            Публичный домен или IP этого VPS (без порта и схемы) — подставляется в ссылки REALITY и Shadowsocks. Для
-            инбаундов с доменом (WS/XHTTP+TLS) используется их домен.
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            Адрес сервера для подписок
+            <InfoHint title="Адрес сервера для подписок">
+              Публичный домен или IP этого VPS (без порта и схемы) — подставляется в ссылки REALITY и Shadowsocks. Для
+              инбаундов с доменом (WS/XHTTP+TLS) используется их домен.
+            </InfoHint>
+          </div>
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-full space-y-2 sm:w-72">
               <Label htmlFor="sub-address">Домен или IP</Label>
@@ -784,15 +791,15 @@ export function UsersCard({ tick, onChanged }: Props) {
         </div>
 
         <div className="space-y-3 rounded-lg border p-4">
-          <div className="flex items-center gap-2 text-sm font-medium">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
             <span>Флаг страны в подписке</span>
             {subFlag && <span className="text-base leading-none">{subFlag}</span>}
+            <InfoHint title="Флаг страны">
+              Emoji-флаг добавляется к названиям узлов в Happ, Hiddify, Clash и других клиентах. Укажите код страны
+              (две латинские буквы, например <code>fi</code> — Финляндия, <code>ru</code> — Россия,{" "}
+              <code>de</code> — Германия). Оставьте пустым, чтобы определять страну автоматически по IP сервера.
+            </InfoHint>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Emoji-флаг добавляется к названиям узлов в Happ, Hiddify, Clash и других клиентах. Укажите код страны
-            (две латинские буквы, например <code>fi</code> — Финляндия, <code>ru</code> — Россия,{" "}
-            <code>de</code> — Германия). Оставьте пустым, чтобы определять страну автоматически по IP сервера.
-          </p>
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-full space-y-2 sm:w-40">
               <Label htmlFor="sub-country">Код страны</Label>

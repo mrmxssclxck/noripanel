@@ -6,7 +6,8 @@ import { z } from "zod";
 import { api, errorMessage, type Cert, type CertInput } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -138,10 +139,13 @@ export function CertsCard({ tick, onChanged }: Props) {
   return (
     <Card className="md:col-span-2">
       <CardHeader>
-        <CardTitle>TLS-сертификаты</CardTitle>
-        <CardDescription>
-          Let's Encrypt по HTTP-01 (порт 80, нужен email) или самоподписанный сертификат. Истекающие продлеваются автоматически.
-        </CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          TLS-сертификаты
+          <InfoHint title="TLS-сертификаты">
+            Let's Encrypt по HTTP-01 (порт 80, нужен email) или самоподписанный сертификат. Истекающие продлеваются
+            автоматически.
+          </InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {error && (
@@ -251,10 +255,15 @@ export function CertsCard({ tick, onChanged }: Props) {
         </form>
 
         <div className="space-y-3 rounded-lg border p-4">
-          <div className="text-sm font-medium">HTTPS панели</div>
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            HTTPS панели
+            <InfoHint title="HTTPS панели">
+              Настройка применяется при запуске <code>nori serve --listen 0.0.0.0:443 --http-redirect :80</code>;
+              продлённый сертификат подхватывается без перезапуска.
+            </InfoHint>
+          </div>
           <p className="text-sm text-muted-foreground">
-            Сейчас: {https.enabled ? `включён — сертификат для ${https.domain}` : "выключен"}. Настройка применяется при запуске{" "}
-            <code>nori serve --listen 0.0.0.0:443 --http-redirect :80</code>; продлённый сертификат подхватывается без перезапуска.
+            Сейчас: {https.enabled ? `включён — сертификат для ${https.domain}` : "выключен"}.
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-full space-y-2 sm:w-64">

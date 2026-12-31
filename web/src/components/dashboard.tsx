@@ -6,7 +6,8 @@ import { z } from "zod";
 
 import { api, errorMessage, type ServerStatus, type User } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -70,8 +71,10 @@ function StatusCard({ tick }: { tick: number }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Состояние сервера</CardTitle>
-        <CardDescription>Основные сведения о панели и узле.</CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Состояние сервера
+          <InfoHint title="Состояние сервера">Основные сведения о панели и узле.</InfoHint>
+        </CardTitle>
       </CardHeader>
       <CardContent>
         {error && (
@@ -215,12 +218,24 @@ function SecurityCard({ user, onUserChange }: SecurityProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Двухфакторная аутентификация</CardTitle>
-        <CardDescription>
-          {user.totp_enabled
-            ? "2FA включена: при входе потребуется код из приложения."
-            : "2FA выключена. Защитите вход в панель кодом из приложения-аутентификатора."}
-        </CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          Двухфакторная аутентификация
+          <InfoHint title="Двухфакторная аутентификация">
+            Защитите вход в панель кодом из приложения-аутентификатора (TOTP). Когда 2FA включена, при входе потребуется
+            код из приложения; резервные коды можно использовать один раз.
+          </InfoHint>
+          <span
+            className={
+              "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-sans text-[11px] font-semibold " +
+              (user.totp_enabled
+                ? "border-primary/25 bg-primary/10 text-primary"
+                : "border-edge bg-glass-2 text-muted-foreground")
+            }
+          >
+            <span className={"size-1.5 rounded-full " + (user.totp_enabled ? "bg-primary" : "bg-muted-foreground/60")} />
+            {user.totp_enabled ? "включена" : "выключена"}
+          </span>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {backupCodes && (
@@ -538,10 +553,14 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
 
           <section className="rounded-[30px] border border-edge bg-glass shadow-[inset_0_1px_0_var(--hi),0_30px_60px_-28px_rgba(0,0,0,0.7)]">
             <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-7">
-              <h1 className="font-display text-[22px] leading-tight tracking-[-0.02em] sm:text-[28px]">
-                {current.title}
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{current.description}</p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-display text-[22px] leading-tight tracking-[-0.02em] sm:text-[28px]">
+                  {current.title}
+                </h1>
+                <InfoHint title={current.title} className="mt-1">
+                  {current.description}
+                </InfoHint>
+              </div>
             </div>
 
             <div key={section} className="page-enter px-4 pb-5 sm:px-7 sm:pb-7">
