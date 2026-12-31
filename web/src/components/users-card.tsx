@@ -358,7 +358,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                 Отмена
               </Button>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-user-name">Имя</Label>
                 <Input id="edit-user-name" {...editForm.register("name")} />
@@ -442,8 +442,8 @@ export function UsersCard({ tick, onChanged }: Props) {
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Пользователей пока нет.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="w-full max-w-full overflow-x-auto">
+            <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
                   <th className="py-2 pr-3 font-medium">Имя</th>
@@ -550,15 +550,15 @@ export function UsersCard({ tick, onChanged }: Props) {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {links.links.map((l) => (
-                  <div key={l.node_id} className="flex gap-3 rounded-lg border p-3">
+                  <div key={l.node_id} className="flex min-w-0 flex-col gap-3 rounded-lg border p-3 sm:flex-row">
                     <button
                       type="button"
                       title="Нажмите, чтобы увеличить QR-код"
                       aria-label={`Увеличить QR-код для ${l.name}`}
                       onClick={() => setZoomedQr({ src: l.qr, alt: `QR для ${l.name}` })}
-                      className="h-fit shrink-0 cursor-zoom-in rounded-xl border border-white/10 bg-white p-1.5 shadow-sm transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                      className="h-fit shrink-0 cursor-zoom-in self-center rounded-xl border border-white/10 bg-white p-1.5 shadow-sm transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 sm:self-start"
                     >
-                      <img src={l.qr} alt={`QR для ${l.name}`} className="block size-32 rounded-lg" />
+                      <img src={l.qr} alt={`QR для ${l.name}`} className="block size-36 rounded-lg sm:size-32" />
                     </button>
                     <div className="min-w-0 flex-1 space-y-1 text-sm">
                       <div className="font-medium break-all">{l.name}</div>
@@ -670,7 +670,7 @@ export function UsersCard({ tick, onChanged }: Props) {
 
         <form onSubmit={onSubmit} className="space-y-4 rounded-lg border p-4" noValidate>
           <div className="text-sm font-medium">Новый пользователь</div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <div className="space-y-2">
               <Label htmlFor="user-name">Имя</Label>
               <Input id="user-name" placeholder="Например, Иван" {...form.register("name")} />
@@ -729,23 +729,23 @@ export function UsersCard({ tick, onChanged }: Props) {
 
       {zoomedQr && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={zoomedQr.alt}
           onClick={() => setZoomedQr(null)}
         >
           <div
-            className="flex max-h-[94vh] max-w-[94vw] flex-col items-center gap-3 rounded-2xl border border-white/10 bg-card/95 p-4 shadow-2xl backdrop-blur-2xl"
+            className="flex max-h-[95dvh] w-full max-w-[min(94vw,760px)] flex-col items-center gap-3 overflow-y-auto rounded-2xl border border-white/10 bg-card/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <img
               src={zoomedQr.src}
               alt={zoomedQr.alt}
-              className="h-auto max-h-[78vh] w-auto max-w-[min(90vw,720px)] rounded-xl bg-white [image-rendering:pixelated]"
+              className="h-auto max-h-[70dvh] w-auto max-w-full rounded-xl bg-white [image-rendering:pixelated] sm:max-h-[76dvh]"
             />
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <span className="max-w-[min(85vw,460px)] text-center text-xs text-muted-foreground">
                 Для AmneziaWG / AmneziaVPN сканируйте QR узла AmneziaWG. Нажмите вне окна или Esc, чтобы закрыть
               </span>
               <Button size="sm" variant="outline" onClick={() => setZoomedQr(null)}>

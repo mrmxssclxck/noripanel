@@ -49,8 +49,13 @@
   html {
     background-color: var(--background);
   }
+  html,
   body {
-    min-height: 100vh;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  body {
+    min-height: 100dvh;
     background-color: var(--background);
     background-image:
       radial-gradient(1100px 620px at 8% -12%, oklch(0.55 0.16 185 / 0.22), transparent 62%),
@@ -63,8 +68,19 @@
     -moz-osx-font-smoothing: grayscale;
   }
   button,
-  [role="button"] {
+  [role="button"],
+  a {
     cursor: pointer;
+    touch-action: manipulation;
+  }
+  input[type="checkbox"] {
+    accent-color: var(--primary);
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex-shrink: 0;
+  }
+  code {
+    overflow-wrap: anywhere;
   }
   ::selection {
     background: color-mix(in oklab, var(--primary) 35%, transparent);
@@ -99,6 +115,18 @@
 
 .page-enter {
   animation: nori-fade-up 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.safe-bottom {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {

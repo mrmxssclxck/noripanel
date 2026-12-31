@@ -158,8 +158,8 @@ export function CertsCard({ tick, onChanged }: Props) {
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Сертификатов пока нет.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="w-full max-w-full overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
                   <th className="py-2 pr-3 font-medium">Домен / IP</th>

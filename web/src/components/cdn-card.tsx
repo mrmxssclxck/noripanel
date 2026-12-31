@@ -152,8 +152,8 @@ export function CdnCard({ tick, onChanged }: Props) {
         </div>
 
         {list.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="w-full max-w-full overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
                   <th className="py-2 pr-3 font-medium">Название</th>
@@ -191,7 +191,7 @@ export function CdnCard({ tick, onChanged }: Props) {
 
         <form onSubmit={onSubmit} className="space-y-4 rounded-lg border p-4" noValidate>
           <div className="text-sm font-medium">Новый CDN-инбаунд</div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="space-y-2">
               <Label htmlFor="cdn-name">Название</Label>
               <Input id="cdn-name" placeholder="CDN" {...form.register("name")} />

@@ -348,22 +348,32 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
   const selectSection = (next: Section) => {
     setSection(next);
     window.history.replaceState(null, "", `#${next}`);
+    if (window.innerWidth < 1024) {
+      window.requestAnimationFrame(() => {
+        document
+          .querySelector(`[data-mobile-nav="${next}"]`)
+          ?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+        if (window.scrollY > 140) window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
   };
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-background/70 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 md:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary via-primary to-[oklch(0.7_0.16_220)] text-sm font-bold text-primary-foreground shadow-[0_10px_30px_-12px_var(--primary)]">
+    <div className="min-h-dvh">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-background/75 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 md:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary via-primary to-[oklch(0.7_0.16_220)] text-sm font-bold text-primary-foreground shadow-[0_10px_30px_-12px_var(--primary)]">
               N
             </div>
-            <div>
-              <div className="text-sm font-semibold tracking-tight">NoriPanel</div>
-              <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Proxy control</div>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold tracking-tight">NoriPanel</div>
+              <div className="truncate text-[10px] uppercase tracking-[0.14em] text-muted-foreground sm:text-[11px] sm:tracking-[0.16em]">
+                Proxy control
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="hidden items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-muted-foreground sm:flex">
               <span className="size-1.5 rounded-full bg-primary shadow-[0_0_10px_var(--primary)]" />
               {user.username}
@@ -375,9 +385,9 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-7xl gap-6 px-4 py-6 md:px-8">
-        <aside className="hidden w-60 shrink-0 md:block">
-          <nav className="sticky top-24 space-y-1 rounded-2xl border border-white/[0.07] bg-card/55 p-2 backdrop-blur-xl">
+      <div className="safe-bottom mx-auto flex max-w-7xl gap-6 px-4 py-4 sm:px-6 sm:py-5 md:px-8 md:py-6">
+        <aside className="hidden w-60 shrink-0 lg:block">
+          <nav className="sticky top-20 space-y-1 rounded-2xl border border-white/[0.07] bg-card/55 p-2 backdrop-blur-xl">
             <div className="px-2.5 pt-1.5 pb-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
               Навигация
             </div>
@@ -410,20 +420,21 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
           </nav>
         </aside>
 
-        <main className="min-w-0 flex-1 space-y-6">
-          <div className="flex gap-2 overflow-x-auto pb-1 md:hidden">
+        <main className="min-w-0 flex-1 space-y-4 sm:space-y-6">
+          <div className="no-scrollbar sticky top-[61px] z-20 -mx-4 flex gap-2 overflow-x-auto border-b border-white/[0.06] bg-background/85 px-4 py-2 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:hidden">
             {NAV_ITEMS.map((item) => {
               const active = section === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  data-mobile-nav={item.id}
                   onClick={() => selectSection(item.id)}
                   className={cn(
-                    "whitespace-nowrap rounded-xl border px-3.5 py-2 text-sm font-medium transition-all duration-200",
+                    "min-h-10 shrink-0 scroll-mx-4 whitespace-nowrap rounded-xl border px-3.5 py-2 text-sm font-medium transition-all duration-200",
                     active
                       ? "border-primary bg-primary text-primary-foreground shadow-[0_10px_24px_-14px_var(--primary)]"
-                      : "border-white/10 bg-card/60 text-muted-foreground backdrop-blur",
+                      : "border-white/10 bg-card/60 text-muted-foreground backdrop-blur hover:text-foreground",
                   )}
                 >
                   {item.label}
@@ -432,15 +443,17 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
             })}
           </div>
 
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-[0.2em] text-primary/80">NoriPanel workspace</div>
-            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{current.title}</h1>
+          <div className="space-y-1 sm:space-y-1.5">
+            <div className="text-[10px] font-medium uppercase tracking-[0.2em] text-primary/80 sm:text-[11px]">
+              NoriPanel workspace
+            </div>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl md:text-3xl">{current.title}</h1>
             <p className="max-w-2xl text-sm text-muted-foreground">{current.description}</p>
           </div>
 
           <div key={section} className="page-enter">
             {section === "dashboard" && (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
                 <StatusCard tick={tick} />
                 <CoreCard tick={tick} onChanged={changed} />
                 <SystemCard tick={tick} />
@@ -451,32 +464,32 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
             )}
 
             {section === "inbounds" && (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
                 <InboundsCard tick={tick} onChanged={changed} />
               </div>
             )}
 
             {section === "cascade" && (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
                 <CascadeEntryCard tick={tick} onChanged={changed} />
               </div>
             )}
 
             {section === "cdn" && (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
                 <CdnCard tick={tick} onChanged={changed} />
                 <CertsCard tick={tick} onChanged={changed} />
               </div>
             )}
 
             {section === "stub" && (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
                 <StubCard tick={tick} onChanged={changed} />
               </div>
             )}
 
             {section === "users" && (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6">
                 <UsersCard tick={tick} onChanged={changed} />
               </div>
             )}

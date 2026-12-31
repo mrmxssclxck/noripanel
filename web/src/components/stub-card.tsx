@@ -117,7 +117,7 @@ export function StubCard({ tick, onChanged }: Props) {
             <Textarea
               id="stub-html"
               spellCheck={false}
-              className="min-h-[420px] font-mono text-xs leading-relaxed"
+              className="min-h-[280px] font-mono text-sm leading-relaxed sm:min-h-[420px] sm:text-xs"
               placeholder="<!doctype html>…"
               {...form.register("html")}
             />

@@ -120,7 +120,7 @@ export function CascadeEntryCard({ tick, onChanged }: Props) {
             <AlertDescription className="text-foreground">{notice}</AlertDescription>
           </Alert>
         )}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="cascade-host">IP или домен входного узла (RU, пусто — выключено)</Label>
             <Input

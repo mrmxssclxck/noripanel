@@ -232,8 +232,8 @@ export function InboundsCard({ tick, onChanged }: Props) {
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Инбаундов пока нет.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="w-full max-w-full overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
                   <th className="py-2 pr-3 font-medium">Название</th>
@@ -278,7 +278,7 @@ export function InboundsCard({ tick, onChanged }: Props) {
               Создать рекомендуемый набор
             </Button>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="ib-name">Название</Label>
               <Input id="ib-name" placeholder="Например, Reality 443" {...form.register("name")} />
