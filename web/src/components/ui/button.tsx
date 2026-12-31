@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all duration-200 outline-none focus-visible:ring-4 focus-visible:ring-white/20 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all duration-200 outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -14,9 +14,9 @@ const buttonVariants = cva(
         destructive:
           "border border-destructive/45 bg-destructive/15 text-destructive hover:bg-destructive/25",
         outline:
-          "border border-white/[0.17] bg-white/[0.11] text-foreground hover:border-white/30 hover:bg-white/[0.16]",
-        secondary: "bg-white/[0.11] text-foreground hover:bg-white/[0.16]",
-        ghost: "text-muted-foreground hover:bg-white/[0.08] hover:text-foreground",
+          "border border-edge bg-glass-2 text-foreground hover:border-edge-strong hover:bg-glass-3",
+        secondary: "bg-glass-2 text-foreground hover:bg-glass-3",
+        ghost: "text-muted-foreground hover:bg-glass-2 hover:text-foreground",
         link: "text-foreground underline-offset-4 hover:underline",
       },
       size: {

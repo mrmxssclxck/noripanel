@@ -519,10 +519,10 @@ export function UsersCard({ tick, onChanged }: Props) {
               ))}
             </div>
             <div className="hidden w-full max-w-full xl:block">
-              <div className="rounded-[20px] border border-white/[0.12]">
+              <div className="rounded-[20px] border border-edge">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-white/[0.08] bg-white/[0.03] text-left text-[11px] tracking-wider text-muted-foreground uppercase">
+                    <tr className="border-b border-edge bg-glass text-left text-[11px] tracking-wider text-muted-foreground uppercase">
                       <th className="py-2.5 pr-3 pl-4 font-medium">Имя</th>
                       <th className="py-2.5 pr-3 font-medium whitespace-nowrap">Статус</th>
                       <th className="py-2.5 pr-3 font-medium">Трафик</th>
@@ -536,7 +536,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                     {list.map((u) => (
                       <tr
                         key={u.id}
-                        className="border-b border-white/[0.06] transition-colors last:border-0 hover:bg-white/[0.03]"
+                        className="border-b border-edge transition-colors last:border-0 hover:bg-glass"
                       >
                         <td className="max-w-[180px] py-3 pr-3 pl-4 align-middle font-medium break-words">
                           {u.name}
@@ -547,7 +547,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                               "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium " +
                               (u.active
                                 ? "border-primary/25 bg-primary/10 text-primary"
-                                : "border-white/10 bg-white/[0.03] text-muted-foreground")
+                                : "border-edge bg-glass text-muted-foreground")
                             }
                           >
                             <span
@@ -602,12 +602,12 @@ export function UsersCard({ tick, onChanged }: Props) {
                                   />
                                   <div
                                     role="menu"
-                                    className="absolute top-full right-0 z-30 mt-1 w-44 rounded-[20px] border border-white/[0.17] bg-[#3a3a3e] p-1.5 text-left shadow-[0_24px_50px_-16px_rgba(0,0,0,0.5)]"
+                                    className="absolute top-full right-0 z-30 mt-1 w-44 rounded-[20px] border border-edge bg-popover p-1.5 text-left shadow-[0_24px_50px_-16px_rgba(0,0,0,0.5)]"
                                   >
                                     <button
                                       type="button"
                                       role="menuitem"
-                                      className="flex w-full items-center rounded-[14px] px-3 py-2 text-sm text-white/75 transition-colors hover:bg-white/[0.1] hover:text-foreground"
+                                      className="flex w-full items-center rounded-[14px] px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-glass-2 hover:text-foreground"
                                       onClick={() => {
                                         setMenuId(null);
                                         resetTraffic(u);
@@ -618,7 +618,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                                     <button
                                       type="button"
                                       role="menuitem"
-                                      className="flex w-full items-center rounded-[14px] px-3 py-2 text-sm text-white/75 transition-colors hover:bg-white/[0.1] hover:text-foreground"
+                                      className="flex w-full items-center rounded-[14px] px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-glass-2 hover:text-foreground"
                                       onClick={() => {
                                         setMenuId(null);
                                         toggle(u);
@@ -675,7 +675,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                     title="Нажмите, чтобы увеличить QR-код"
                     aria-label="Увеличить QR-код ссылки подписки"
                     onClick={() => setZoomedQr({ src: links.subscription_qr ?? "", alt: "QR-код ссылки подписки" })}
-                    className="shrink-0 cursor-zoom-in rounded-xl border border-white/10 bg-white p-1.5 shadow-sm transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                    className="shrink-0 cursor-zoom-in rounded-xl border border-edge bg-white p-1.5 shadow-sm transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
                   >
                     <img src={links.subscription_qr} alt="QR-код ссылки подписки" className="block size-36 rounded-lg" />
                   </button>
@@ -708,7 +708,7 @@ export function UsersCard({ tick, onChanged }: Props) {
                       title="Нажмите, чтобы увеличить QR-код"
                       aria-label={`Увеличить QR-код для ${l.name}`}
                       onClick={() => setZoomedQr({ src: l.qr, alt: `QR для ${l.name}` })}
-                      className="h-fit shrink-0 cursor-zoom-in self-center rounded-xl border border-white/10 bg-white p-1.5 shadow-sm transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 sm:self-start"
+                      className="h-fit shrink-0 cursor-zoom-in self-center rounded-xl border border-edge bg-white p-1.5 shadow-sm transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 sm:self-start"
                     >
                       <img src={l.qr} alt={`QR для ${l.name}`} className="block size-36 rounded-lg sm:size-32" />
                     </button>
@@ -902,7 +902,7 @@ export function UsersCard({ tick, onChanged }: Props) {
           onClick={() => setZoomedQr(null)}
         >
           <div
-            className="flex max-h-[95dvh] w-full max-w-[min(94vw,760px)] flex-col items-center gap-3 overflow-y-auto rounded-2xl border border-white/10 bg-card/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4"
+            className="flex max-h-[95dvh] w-full max-w-[min(94vw,760px)] flex-col items-center gap-3 overflow-y-auto rounded-2xl border border-edge bg-popover/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <img

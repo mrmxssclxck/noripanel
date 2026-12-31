@@ -429,17 +429,17 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
   return (
     <div className="min-h-dvh p-2.5 sm:p-4">
       <header className="sticky top-2 z-30 mx-auto mb-3 max-w-[1440px] sm:top-3 sm:mb-4">
-        <div className="flex items-center gap-2.5 rounded-[26px] border border-white/[0.17] bg-white/[0.08] px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_30px_60px_-28px_rgba(0,0,0,0.7)] backdrop-blur-xl sm:gap-3 sm:px-4">
+        <div className="flex items-center gap-2.5 rounded-[26px] border border-edge bg-glass-2 px-3 py-2.5 shadow-[inset_0_1px_0_var(--hi),0_30px_60px_-28px_rgba(0,0,0,0.7)] backdrop-blur-xl sm:gap-3 sm:px-4">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary font-display text-lg text-primary-foreground shadow-[0_8px_16px_-8px_rgba(0,0,0,0.5)]">
             N
           </div>
           <div className="font-display text-base tracking-tight sm:text-lg">NoriPanel</div>
-          <div className="hidden items-center gap-2 rounded-full bg-white/[0.11] px-3.5 py-1.5 text-xs font-semibold text-white/90 md:flex">
-            <span className="size-2 rounded-full bg-[#5eeaa8] shadow-[0_0_10px_#5eeaa8]" />
+          <div className="hidden items-center gap-2 rounded-full bg-glass-2 px-3.5 py-1.5 text-xs font-semibold text-foreground md:flex">
+            <span className="size-2 rounded-full bg-primary shadow-[0_0_10px_var(--primary)]" />
             Онлайн
           </div>
           <div className="min-w-0 flex-1" />
-          <div className="hidden items-center gap-2 rounded-full bg-white/[0.11] px-3.5 py-1.5 text-xs font-semibold text-white/90 sm:flex">
+          <div className="hidden items-center gap-2 rounded-full bg-glass-2 px-3.5 py-1.5 text-xs font-semibold text-foreground sm:flex">
             <span className="size-1.5 rounded-full bg-primary" />
             <span className="max-w-28 truncate">{user.username}</span>
           </div>
@@ -466,8 +466,8 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
 
       <div className="safe-bottom mx-auto flex max-w-[1440px] gap-3 sm:gap-4">
         <aside className="hidden w-60 shrink-0 lg:block">
-          <nav className="sticky top-[86px] rounded-[34px] border border-white/[0.17] bg-white/[0.08] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_30px_60px_-28px_rgba(0,0,0,0.7)] backdrop-blur-xl">
-            <div className="px-3 pt-2 pb-3 text-[11px] font-bold tracking-[0.16em] text-white/50 uppercase">
+          <nav className="sticky top-[86px] rounded-[34px] border border-edge bg-glass-2 p-3 shadow-[inset_0_1px_0_var(--hi),0_30px_60px_-28px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+            <div className="px-3 pt-2 pb-3 text-[11px] font-bold tracking-[0.16em] text-muted-foreground uppercase">
               Навигация
             </div>
             <div className="space-y-1">
@@ -482,15 +482,15 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
                       "group flex w-full items-center gap-3 rounded-full p-1.5 pr-4 text-left transition-all duration-200",
                       active
                         ? "bg-primary text-primary-foreground shadow-[0_12px_22px_-12px_rgba(0,0,0,0.55)]"
-                        : "text-white/75 hover:bg-white/[0.08] hover:text-white",
+                        : "text-muted-foreground hover:bg-glass-2 hover:text-white",
                     )}
                   >
                     <span
                       className={cn(
                         "flex size-9 shrink-0 items-center justify-center rounded-full transition-colors",
                         active
-                          ? "bg-black/10 text-primary-foreground"
-                          : "bg-white/[0.11] text-white/80 group-hover:bg-white/[0.16]",
+                          ? "bg-primary-foreground/15 text-primary-foreground"
+                          : "bg-glass-2 text-foreground/85 group-hover:bg-glass-3",
                       )}
                     >
                       <NavIcon id={item.id} />
@@ -500,7 +500,7 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
                       <span
                         className={cn(
                           "block truncate text-[11px] font-medium",
-                          active ? "text-primary-foreground/60" : "text-white/45",
+                          active ? "text-primary-foreground/60" : "text-muted-foreground/70",
                         )}
                       >
                         {item.hint}
@@ -514,7 +514,7 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
         </aside>
 
         <main className="min-w-0 flex-1">
-          <div className="no-scrollbar sticky top-[72px] z-20 mb-3 flex gap-1.5 overflow-x-auto rounded-full border border-white/[0.17] bg-white/[0.08] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.20)] backdrop-blur-xl sm:top-[80px] lg:hidden">
+          <div className="no-scrollbar sticky top-[72px] z-20 mb-3 flex gap-1.5 overflow-x-auto rounded-full border border-edge bg-glass-2 p-1.5 shadow-[inset_0_1px_0_var(--hi)] backdrop-blur-xl sm:top-[80px] lg:hidden">
             {NAV_ITEMS.map((item) => {
               const active = section === item.id;
               return (
@@ -527,7 +527,7 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
                     "min-h-9 shrink-0 scroll-mx-4 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all duration-200",
                     active
                       ? "bg-primary text-primary-foreground shadow-[0_10px_24px_-14px_rgba(0,0,0,0.55)]"
-                      : "text-white/70 hover:bg-white/[0.08] hover:text-white",
+                      : "text-muted-foreground hover:bg-glass-2 hover:text-white",
                   )}
                 >
                   {item.label}
@@ -536,12 +536,12 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
             })}
           </div>
 
-          <section className="rounded-[30px] border border-white/[0.17] bg-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.20),0_30px_60px_-28px_rgba(0,0,0,0.7)]">
+          <section className="rounded-[30px] border border-edge bg-glass shadow-[inset_0_1px_0_var(--hi),0_30px_60px_-28px_rgba(0,0,0,0.7)]">
             <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-7">
               <h1 className="font-display text-[22px] leading-tight tracking-[-0.02em] sm:text-[28px]">
                 {current.title}
               </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">{current.description}</p>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{current.description}</p>
             </div>
 
             <div key={section} className="page-enter px-4 pb-5 sm:px-7 sm:pb-7">

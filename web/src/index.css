@@ -61,6 +61,14 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-glass: var(--glass);
+  --color-glass-2: var(--glass-2);
+  --color-glass-3: var(--glass-3);
+  --color-edge: var(--edge);
+  --color-edge-strong: var(--edge-strong);
+  --color-popover: var(--popover);
 
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Unbounded", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -75,25 +83,33 @@
   color-scheme: dark;
   --radius: 1.25rem;
 
-  /* Kitsune "night" glass palette */
-  --background: #2b2b2e;
-  --foreground: #f6f6f8;
-  --card: rgba(255, 255, 255, 0.05);
-  --card-foreground: #f6f6f8;
-  --primary: #f6f6f8;
-  --primary-foreground: #17131a;
-  --secondary: rgba(255, 255, 255, 0.1);
-  --secondary-foreground: #f6f6f8;
-  --muted: rgba(255, 255, 255, 0.08);
-  --muted-foreground: rgba(255, 255, 255, 0.7);
+  /* Kitsune glass structure, dark + green palette */
+  --background: #0b1410;
+  --foreground: #e9f7ef;
+  --card: rgba(94, 234, 168, 0.045);
+  --card-foreground: #e9f7ef;
+  --primary: #5eeaa8;
+  --primary-foreground: #06231a;
+  --secondary: rgba(94, 234, 168, 0.1);
+  --secondary-foreground: #e9f7ef;
+  --muted: rgba(94, 234, 168, 0.07);
+  --muted-foreground: rgba(208, 236, 220, 0.64);
   --destructive: #ff8070;
   --destructive-foreground: #2a0a06;
-  --border: rgba(255, 255, 255, 0.17);
-  --input: rgba(255, 255, 255, 0.17);
-  --ring: #f6f6f8;
+  --border: rgba(120, 235, 175, 0.18);
+  --input: rgba(120, 235, 175, 0.2);
+  --ring: #5eeaa8;
 
   --ok: #5eeaa8;
   --warn: #ffc15a;
+
+  --glass: rgba(94, 234, 168, 0.045);
+  --glass-2: rgba(94, 234, 168, 0.075);
+  --glass-3: rgba(94, 234, 168, 0.12);
+  --edge: rgba(120, 235, 175, 0.18);
+  --edge-strong: rgba(120, 235, 175, 0.34);
+  --hi: rgba(190, 255, 220, 0.14);
+  --popover: #12201a;
 }
 
 @layer base {
@@ -110,8 +126,11 @@
   }
   body {
     min-height: 100dvh;
-    background-color: #2b2b2e;
-    background-image: radial-gradient(1100px 600px at 6% -12%, rgba(255, 255, 255, 0.08), transparent 60%);
+    background-color: #0b1410;
+    background-image:
+      radial-gradient(1100px 600px at 6% -12%, rgba(94, 234, 168, 0.16), transparent 60%),
+      radial-gradient(900px 600px at 100% 0%, rgba(34, 150, 105, 0.12), transparent 62%),
+      radial-gradient(900px 700px at 50% 115%, rgba(94, 234, 168, 0.07), transparent 65%);
     background-attachment: fixed;
     color: var(--foreground);
     font-family: var(--font-sans);
@@ -154,7 +173,7 @@
     background: color-mix(in srgb, var(--primary) 45%, transparent);
     color: var(--foreground);
   }
-  scrollbar-color: rgba(255, 255, 255, 0.17) transparent;
+  scrollbar-color: rgba(120, 235, 175, 0.22) transparent;
   ::-webkit-scrollbar {
     width: 9px;
     height: 9px;
@@ -164,10 +183,10 @@
   }
   ::-webkit-scrollbar-thumb {
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.17);
+    background: rgba(120, 235, 175, 0.22);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.28);
+    background: rgba(120, 235, 175, 0.35);
   }
 }
 

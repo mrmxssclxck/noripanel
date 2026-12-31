@@ -41,7 +41,7 @@ export default function App() {
 
   if (phase.kind === "loading") {
     return (
-      <div className="flex min-h-dvh items-center justify-center gap-3 text-sm text-white/70">
+      <div className="flex min-h-dvh items-center justify-center gap-3 text-sm text-muted-foreground">
         <span className="size-2 animate-pulse rounded-full bg-primary shadow-[0_0_12px_rgba(246,246,248,0.9)]" />
         Загрузка…
       </div>
@@ -78,14 +78,14 @@ export default function App() {
     <div className="flex min-h-dvh items-center justify-center p-4">
       <div className="page-enter w-full max-w-[420px] space-y-4">
         <div className="flex flex-col items-center gap-3 text-center">
-          <div className="flex size-20 items-center justify-center rounded-[26px] border border-white/[0.17] bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_30px_60px_-28px_rgba(0,0,0,0.7)]">
+          <div className="flex size-20 items-center justify-center rounded-[26px] border border-edge bg-glass-2 shadow-[inset_0_1px_0_var(--hi),0_30px_60px_-28px_rgba(0,0,0,0.7)]">
             <div className="flex size-14 items-center justify-center rounded-full bg-primary font-display text-2xl text-primary-foreground">
               N
             </div>
           </div>
           <div>
             <div className="font-display text-2xl tracking-tight">NoriPanel</div>
-            <div className="mt-1 text-[11px] font-bold tracking-[0.22em] text-white/50 uppercase">Proxy control</div>
+            <div className="mt-1 text-[11px] font-bold tracking-[0.22em] text-muted-foreground uppercase">Proxy control</div>
           </div>
         </div>
         <Card className="w-full rounded-[30px] px-1 pb-2 sm:px-2">
