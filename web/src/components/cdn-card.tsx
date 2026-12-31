@@ -152,7 +152,43 @@ export function CdnCard({ tick, onChanged }: Props) {
         </div>
 
         {list.length > 0 && (
-          <div className="w-full max-w-full overflow-x-auto">
+          <>
+          <div className="space-y-3 md:hidden">
+            {list.map((ib) => (
+              <div key={ib.id} className="rounded-lg border p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 font-medium break-words">{ib.name}</div>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {ib.protocol === "vless-ws-tls" ? "WS + TLS" : "XHTTP + TLS"}
+                  </span>
+                </div>
+                <dl className="mt-2 space-y-1 text-xs">
+                  <div>
+                    <dt className="inline text-muted-foreground">Origin: </dt>
+                    <dd className="inline break-all">
+                      {ib.domain}:{ib.port}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline text-muted-foreground">CDN: </dt>
+                    <dd className="inline break-all">
+                      {ib.cdn_host ? `${ib.cdn_host}:${ib.cdn_port || 443}` : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline text-muted-foreground">Путь: </dt>
+                    <dd className="inline font-mono break-all">{ib.path}</dd>
+                  </div>
+                </dl>
+                <div className="mt-3">
+                  <Button size="sm" variant="ghost" onClick={() => remove(ib)}>
+                    Удалить
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden w-full max-w-full overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
@@ -187,6 +223,7 @@ export function CdnCard({ tick, onChanged }: Props) {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <form onSubmit={onSubmit} className="space-y-4 rounded-lg border p-4" noValidate>

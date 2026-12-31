@@ -90,7 +90,27 @@ export function ChecksCard({ tick }: { tick: number }) {
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Проверок ещё не было.</p>
         ) : (
-          <div className="w-full max-w-full overflow-x-auto">
+          <>
+          <div className="space-y-3 md:hidden">
+            {list.map((c) => (
+              <div key={c.id} className="rounded-lg border p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 font-medium">{KIND_LABELS[c.kind] ?? c.kind}</div>
+                  <span
+                    className={"shrink-0 text-xs font-medium " + (c.ok ? "" : "text-destructive")}
+                  >
+                    {c.ok ? "OK" : "ошибка"}
+                  </span>
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {new Date(c.checked_at).toLocaleString("ru-RU")}
+                </div>
+                <div className="mt-1 font-mono text-xs break-all">{c.target}</div>
+                {c.detail && <div className="mt-1 text-xs break-all text-muted-foreground">{c.detail}</div>}
+              </div>
+            ))}
+          </div>
+          <div className="hidden w-full max-w-full overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
@@ -118,6 +138,7 @@ export function ChecksCard({ tick }: { tick: number }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </CardContent>
     </Card>

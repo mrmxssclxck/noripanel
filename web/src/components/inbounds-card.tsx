@@ -232,7 +232,33 @@ export function InboundsCard({ tick, onChanged }: Props) {
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Инбаундов пока нет.</p>
         ) : (
-          <div className="w-full max-w-full overflow-x-auto">
+          <>
+          <div className="space-y-3 md:hidden">
+            {list.map((ib) => (
+              <div key={ib.id} className="rounded-lg border p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 font-medium break-words">{ib.name}</div>
+                  <span className="shrink-0 font-mono text-xs text-muted-foreground">{ib.port}</span>
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground break-words">
+                  {PROTOCOL_LABELS[ib.protocol] ?? ib.protocol}
+                  {infoLine(ib) ? ` · ${infoLine(ib)}` : ""}
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Трафик: {formatBytes(ib.traffic_up + ib.traffic_down)}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => toggle(ib)}>
+                    {ib.enabled ? "Выключить" : "Включить"}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => remove(ib)}>
+                    Удалить
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden w-full max-w-full overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
@@ -269,6 +295,7 @@ export function InboundsCard({ tick, onChanged }: Props) {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <form onSubmit={onSubmit} className="space-y-4 rounded-lg border p-4" noValidate>

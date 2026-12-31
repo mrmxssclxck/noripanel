@@ -158,7 +158,24 @@ export function CertsCard({ tick, onChanged }: Props) {
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Сертификатов пока нет.</p>
         ) : (
-          <div className="w-full max-w-full overflow-x-auto">
+          <>
+          <div className="space-y-3 md:hidden">
+            {list.map((c) => (
+              <div key={c.id} className="rounded-lg border p-3 text-sm">
+                <div className="font-medium break-all">{c.domain}</div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {c.self_signed ? "самоподписанный" : "Let's Encrypt"} · до {formatDate(c.expires_at)}
+                  {c.needs_renewal ? " · требует продления" : ""}
+                </div>
+                <div className="mt-3">
+                  <Button size="sm" variant="ghost" onClick={() => remove(c)}>
+                    Удалить
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden w-full max-w-full overflow-x-auto md:block">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
@@ -189,6 +206,7 @@ export function CertsCard({ tick, onChanged }: Props) {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         <form onSubmit={onSubmit} className="space-y-4 rounded-lg border p-4" noValidate>

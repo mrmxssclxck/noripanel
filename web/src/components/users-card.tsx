@@ -435,62 +435,119 @@ export function UsersCard({ tick, onChanged }: Props) {
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Пользователей пока нет.</p>
         ) : (
-          <div className="w-full max-w-full overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th className="py-2 pr-3 font-medium">Имя</th>
-                  <th className="py-2 pr-3 font-medium">Статус</th>
-                  <th className="py-2 pr-3 font-medium">Трафик</th>
-                  <th className="py-2 pr-3 font-medium">Устройств</th>
-                  <th className="py-2 pr-3 font-medium">Группа</th>
-                  <th className="py-2 pr-3 font-medium">Действует до</th>
-                  <th className="py-2 font-medium"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((u) => (
-                  <tr key={u.id} className="border-b last:border-0">
-                    <td className="py-2 pr-3 font-medium">{u.name}</td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      <span className={u.active ? "text-foreground" : "text-muted-foreground"}>{statusLabel(u)}</span>
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      <div>
+          <>
+            <div className="space-y-3 xl:hidden">
+              {list.map((u) => (
+                <div key={u.id} className="rounded-lg border p-3 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 font-medium break-words">{u.name}</div>
+                    <span
+                      className={
+                        "shrink-0 text-xs " + (u.active ? "text-foreground" : "text-muted-foreground")
+                      }
+                    >
+                      {statusLabel(u)}
+                    </span>
+                  </div>
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                    <div className="min-w-0">
+                      <dt className="text-muted-foreground">Трафик</dt>
+                      <dd className="break-words">
                         {formatBytes(u.traffic_used)}
                         {u.traffic_limit > 0 ? ` / ${formatBytes(u.traffic_limit)}` : " / без лимита"}
-                      </div>
-                      {u.reset_monthly && <div className="text-xs text-muted-foreground">сброс ежемесячно</div>}
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      {u.device_limit > 0 ? u.device_limit : "без лимита"}
-                    </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">{groupName(u.group_id)}</td>
-                    <td className="py-2 pr-3 whitespace-nowrap">{u.expire_at ? formatDate(u.expire_at) : "бессрочно"}</td>
-                    <td className="py-2">
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <Button size="sm" variant="outline" onClick={() => startEdit(u)}>
-                          Изменить
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => openLinks(u)}>
-                          Ссылки
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => resetTraffic(u)}>
-                          Сбросить трафик
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => toggle(u)}>
-                          {u.enabled ? "Выключить" : "Включить"}
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => remove(u)}>
-                          Удалить
-                        </Button>
-                      </div>
-                    </td>
+                        {u.reset_monthly && <span className="block text-muted-foreground">сброс ежемесячно</span>}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted-foreground">Устройств</dt>
+                      <dd>{u.device_limit > 0 ? u.device_limit : "без лимита"}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted-foreground">Группа</dt>
+                      <dd className="break-words">{groupName(u.group_id)}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted-foreground">Действует до</dt>
+                      <dd>{u.expire_at ? formatDate(u.expire_at) : "бессрочно"}</dd>
+                    </div>
+                  </dl>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => startEdit(u)}>
+                      Изменить
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => openLinks(u)}>
+                      Ссылки
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => toggle(u)}>
+                      {u.enabled ? "Выключить" : "Включить"}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => resetTraffic(u)}>
+                      Сбросить трафик
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => remove(u)}>
+                      Удалить
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden w-full max-w-full xl:block">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th className="py-2 pr-3 font-medium">Имя</th>
+                    <th className="py-2 pr-3 font-medium">Статус</th>
+                    <th className="py-2 pr-3 font-medium">Трафик</th>
+                    <th className="py-2 pr-3 font-medium">Устройств</th>
+                    <th className="py-2 pr-3 font-medium">Группа</th>
+                    <th className="py-2 pr-3 font-medium">Действует до</th>
+                    <th className="py-2 font-medium"></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {list.map((u) => (
+                    <tr key={u.id} className="border-b last:border-0">
+                      <td className="py-2 pr-3 font-medium">{u.name}</td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        <span className={u.active ? "text-foreground" : "text-muted-foreground"}>{statusLabel(u)}</span>
+                      </td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        <div>
+                          {formatBytes(u.traffic_used)}
+                          {u.traffic_limit > 0 ? ` / ${formatBytes(u.traffic_limit)}` : " / без лимита"}
+                        </div>
+                        {u.reset_monthly && <div className="text-xs text-muted-foreground">сброс ежемесячно</div>}
+                      </td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        {u.device_limit > 0 ? u.device_limit : "без лимита"}
+                      </td>
+                      <td className="py-2 pr-3 whitespace-nowrap">{groupName(u.group_id)}</td>
+                      <td className="py-2 pr-3 whitespace-nowrap">{u.expire_at ? formatDate(u.expire_at) : "бессрочно"}</td>
+                      <td className="py-2">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={() => startEdit(u)}>
+                            Изменить
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => openLinks(u)}>
+                            Ссылки
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => resetTraffic(u)}>
+                            Сбросить трафик
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => toggle(u)}>
+                            {u.enabled ? "Выключить" : "Включить"}
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => remove(u)}>
+                            Удалить
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {links && (
