@@ -16,6 +16,8 @@ export function ChecksCard({ tick }: { tick: number }) {
   const [list, setList] = useState<CheckResult[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     api
@@ -29,6 +31,7 @@ export function ChecksCard({ tick }: { tick: number }) {
 
   const run = async () => {
     setError("");
+    setNotice("");
     setBusy(true);
     try {
       const res = await api.runChecks();
@@ -40,13 +43,29 @@ export function ChecksCard({ tick }: { tick: number }) {
     }
   };
 
+  const clearHistory = async () => {
+    if (!window.confirm("Очистить всю историю проверок? Это действие нельзя отменить.")) return;
+    setError("");
+    setNotice("");
+    setClearing(true);
+    try {
+      await api.clearChecks();
+      setList([]);
+      setNotice("История проверок очищена.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setClearing(false);
+    }
+  };
+
   return (
     <Card className="md:col-span-2">
       <CardHeader>
         <CardTitle>Проверки</CardTitle>
         <CardDescription>
           Доступность TCP-портов, валидность TLS-цепочки, доступность SNI для REALITY и DNS для TUIC/Hysteria2. История
-          последних проверок загружается при открытии панели.
+          последних проверок загружается при открытии панели; её можно очистить кнопкой ниже.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -55,9 +74,19 @@ export function ChecksCard({ tick }: { tick: number }) {
             <AlertDescription className="text-destructive">{error}</AlertDescription>
           </Alert>
         )}
-        <Button onClick={run} disabled={busy}>
-          {busy ? "Проверка…" : "Выполнить проверки"}
-        </Button>
+        {notice && (
+          <Alert>
+            <AlertDescription className="text-foreground">{notice}</AlertDescription>
+          </Alert>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={run} disabled={busy || clearing}>
+            {busy ? "Проверка…" : "Выполнить проверки"}
+          </Button>
+          <Button variant="outline" onClick={clearHistory} disabled={busy || clearing || list.length === 0}>
+            {clearing ? "Очистка…" : "Очистить историю"}
+          </Button>
+        </div>
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Проверок ещё не было.</p>
         ) : (

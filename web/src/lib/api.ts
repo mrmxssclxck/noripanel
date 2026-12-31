@@ -309,6 +309,7 @@ export const api = {
   system: () => request<SystemMetrics>("/api/system"),
   checks: () => request<{ checks: CheckResult[] }>("/api/checks"),
   runChecks: () => request<{ checks: CheckResult[] }>("/api/checks/run", { method: "POST" }),
+  clearChecks: () => request<{ ok: boolean }>("/api/checks", { method: "DELETE" }),
   routingSettings: () =>
     request<{ block_private_ips: boolean; block_ads: boolean; direct_geoip: string }>("/api/settings/routing"),
   saveRoutingSettings: (body: { block_private_ips: boolean; block_ads: boolean; direct_geoip: string }) =>

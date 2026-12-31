@@ -396,6 +396,9 @@ func TestPanelEndpointsBasic(t *testing.T) {
 	}](t, rec).Checks; checks == nil || len(checks) != 0 {
 		t.Errorf("run checks on empty panel = %v, want empty list", checks)
 	}
+	if rec := do(t, h, http.MethodDelete, "/api/checks", nil, "", cookie); rec.Code != http.StatusOK {
+		t.Errorf("clear checks = %d: %s", rec.Code, rec.Body.String())
+	}
 
 	// Host resource metrics.
 	rec = do(t, h, http.MethodGet, "/api/system", nil, "", cookie)

@@ -1575,6 +1575,12 @@ func TestRunChecks(t *testing.T) {
 			t.Errorf("history entry not persisted correctly: %+v", h)
 		}
 	}
+	if err := p.ClearChecks(); err != nil {
+		t.Fatalf("ClearChecks: %v", err)
+	}
+	if history, err := p.CheckHistory(10); err != nil || len(history) != 0 {
+		t.Fatalf("history after clear = %d, err=%v", len(history), err)
+	}
 }
 
 func TestRoutingSettingsGeo(t *testing.T) {

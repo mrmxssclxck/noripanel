@@ -65,6 +65,14 @@ func (s *Service) CheckHistory(limit int) ([]CheckResult, error) {
 	return out, rows.Err()
 }
 
+// ClearChecks removes all stored check history.
+func (s *Service) ClearChecks() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(`DELETE FROM check_results`)
+	return err
+}
+
 func shortErr(err error) string {
 	msg := err.Error()
 	if len(msg) > 220 {

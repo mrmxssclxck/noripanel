@@ -94,6 +94,7 @@ func New(d *sql.DB, a *auth.Service, p *panel.Service) *gin.Engine {
 	authed.GET("/system", s.systemMetrics)
 	authed.GET("/checks", s.listChecks)
 	authed.POST("/checks/run", s.runChecks)
+	authed.DELETE("/checks", s.clearChecks)
 	authed.GET("/groups", s.listGroups)
 	authed.POST("/groups", s.createGroup)
 	authed.DELETE("/groups/:id", s.deleteGroup)

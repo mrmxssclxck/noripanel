@@ -118,6 +118,14 @@ func (s *Server) runChecks(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"checks": checks})
 }
 
+func (s *Server) clearChecks(c *gin.Context) {
+	if err := s.panel.ClearChecks(); err != nil {
+		panelError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
 func (s *Server) systemMetrics(c *gin.Context) {
 	c.JSON(http.StatusOK, sys.CollectMetrics())
 }
