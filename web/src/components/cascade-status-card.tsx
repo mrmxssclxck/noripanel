@@ -141,26 +141,24 @@ export function CascadeStatusCard({ tick }: { tick: number }) {
                   Порты через RU-релей
                 </div>
                 {status.ports.length === 0 ? (
-                  <div className="mt-2 text-xs text-muted-foreground">Нет включённых инбаундов с портами.</div>
+                  <div className="mt-2 text-xs text-muted-foreground">Нет TCP-портов для проверки.</div>
                 ) : (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {status.ports.map((p) => {
                       let cls = "border-edge bg-glass-2 text-muted-foreground";
-                      let label = `${p.port}/${p.protocol}`;
+                      let label = `${p.port}/tcp`;
                       if (p.checked) {
                         if (p.ok) {
                           cls = "border-primary/25 bg-primary/10 text-primary";
-                          label = `${p.port}/${p.protocol} · OK${p.latency_ms ? ` ${p.latency_ms} мс` : ""}`;
+                          label = `${p.port}/tcp · OK${p.latency_ms ? ` ${p.latency_ms} мс` : ""}`;
                         } else {
                           cls = "border-destructive/40 bg-destructive/15 text-destructive";
-                          label = `${p.port}/${p.protocol} · нет ответа`;
+                          label = `${p.port}/tcp · нет ответа`;
                         }
-                      } else {
-                        label = `${p.port}/${p.protocol} · UDP`;
                       }
                       return (
                         <span
-                          key={`${p.protocol}-${p.port}`}
+                          key={`tcp-${p.port}`}
                           className={
                             "inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[11px] " + cls
                           }
@@ -172,7 +170,7 @@ export function CascadeStatusCard({ tick }: { tick: number }) {
                   </div>
                 )}
                 <div className="mt-2 text-[11px] text-muted-foreground">
-                  TCP-порты проверяются через RU-релей, UDP не проверяется.
+                  TCP-порты проверяются через RU-релей.
                 </div>
               </div>
             </div>

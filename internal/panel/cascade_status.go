@@ -74,12 +74,14 @@ func (s *Service) CascadeStatus(ctx context.Context) CascadeStatus {
 		}
 	}
 
-	ports := make([]CascadePortStatus, len(cs.Ports))
-	for i, p := range cs.Ports {
-		ports[i] = CascadePortStatus{Port: p, Protocol: "tcp"}
+	// Only TCP ports are reported: they can be probed end-to-end through the RU relay,
+	// while UDP ports cannot be reliably verified over TCP.
+	ports := make([]CascadePortStatus, 0, len(cs.Ports))
+	for _, p := range cs.Ports {
 		if udpPorts[p] {
-			ports[i].Protocol = "udp"
+			continue
 		}
+		ports = append(ports, CascadePortStatus{Port: p, Protocol: "tcp"})
 	}
 
 	var wg sync.WaitGroup
