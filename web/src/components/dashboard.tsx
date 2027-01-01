@@ -71,7 +71,7 @@ function StatusCard({ tick }: { tick: number }) {
     : [];
 
   return (
-    <Card>
+    <Card className="md:col-span-2">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           Состояние сервера
@@ -577,8 +577,8 @@ export function Dashboard({ user, onUserChange, onLogout, onRequireTwoFactor }: 
             <div key={section} className="page-enter px-4 pb-5 sm:px-7 sm:pb-7">
               {section === "dashboard" && (
                 <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
-                  <CascadeStatusCard tick={tick} />
                   <StatusCard tick={tick} />
+                  <CascadeStatusCard tick={tick} />
                   <CoreCard tick={tick} onChanged={changed} />
                   <SystemCard tick={tick} />
                   <ChecksCard tick={tick} />
