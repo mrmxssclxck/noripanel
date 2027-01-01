@@ -57,6 +57,7 @@ export type ServerStatus = {
   os: string;
   uptime_seconds: number;
   users: number;
+  traffic_total: number;
   service: string;
   xray: XrayStatus;
 };

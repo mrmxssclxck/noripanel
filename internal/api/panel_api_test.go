@@ -421,4 +421,7 @@ func TestPanelEndpointsBasic(t *testing.T) {
 	if !ok || xr["installed"] != false {
 		t.Errorf("status.xray = %v", status["xray"])
 	}
+	if _, ok := status["traffic_total"].(float64); !ok {
+		t.Errorf("status.traffic_total missing: %v", status["traffic_total"])
+	}
 }

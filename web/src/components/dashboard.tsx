@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
 import { api, errorMessage, type ServerStatus, type User } from "@/lib/api";
+import { formatBytes } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -35,6 +36,11 @@ function formatUptime(total: number) {
   if (m) parts.push(`${m} мин`);
   if (!d && !h) parts.push(`${s} с`);
   return parts.join(" ");
+}
+
+function formatGB(bytes: number): string {
+  const gb = bytes / 1024 ** 3;
+  return `${gb.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ГБ`;
 }
 
 function xrayLine(status: ServerStatus): string {
@@ -86,14 +92,27 @@ function StatusCard({ tick }: { tick: number }) {
         )}
         {!status && !error && <p className="text-sm text-muted-foreground">Загрузка…</p>}
         {status && (
-          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-            {rows.map(([label, value]) => (
-              <div key={label} className="space-y-0.5">
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="font-medium break-all">{value}</dd>
+          <>
+            <div className="mb-4 rounded-[20px] border border-edge bg-glass-2 p-4">
+              <div className="text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
+                Весь трафик пользователей
               </div>
-            ))}
-          </dl>
+              <div className="mt-1.5 font-display text-[24px] leading-none tracking-tight text-foreground">
+                {formatGB(status.traffic_total ?? 0)}
+              </div>
+              <div className="mt-1.5 text-xs text-muted-foreground">
+                суммарно по всем пользователям · {formatBytes(status.traffic_total ?? 0)}
+              </div>
+            </div>
+            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              {rows.map(([label, value]) => (
+                <div key={label} className="space-y-0.5">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="font-medium break-all">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
         )}
       </CardContent>
     </Card>

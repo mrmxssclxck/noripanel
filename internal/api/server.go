@@ -453,6 +453,8 @@ func (s *Server) status(c *gin.Context) {
 	host, _ := os.Hostname()
 	var users int
 	_ = s.db.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&users)
+	var trafficTotal uint64
+	_ = s.db.QueryRow(`SELECT COALESCE(SUM(traffic_used), 0) FROM users`).Scan(&trafficTotal)
 	httpsDomain, _, _, _ := s.panel.PanelTLS()
 	c.JSON(http.StatusOK, gin.H{
 		"panel_https":    gin.H{"enabled": httpsDomain != "", "domain": httpsDomain},
@@ -461,6 +463,7 @@ func (s *Server) status(c *gin.Context) {
 		"os":             runtime.GOOS + "/" + runtime.GOARCH,
 		"uptime_seconds": int64(time.Since(s.started).Seconds()),
 		"users":          users,
+		"traffic_total":  trafficTotal,
 		"service":        sys.ServiceStatus(),
 		"xray":           s.panel.XrayStatus(),
 	})
