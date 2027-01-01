@@ -207,6 +207,28 @@ export type CascadeSettings = {
   setup_cmd?: string;
 };
 
+export type CascadePortStatus = {
+  port: number;
+  protocol: "tcp" | "udp";
+  checked: boolean;
+  ok: boolean;
+  latency_ms?: number;
+};
+
+export type CascadeStatus = {
+  configured: boolean;
+  entry_host: string;
+  entry_ssh_port: number;
+  target_host: string;
+  ssh: boolean;
+  active: boolean;
+  ssh_connections: number;
+  agent_listening: boolean;
+  agent_addr: string;
+  ports: CascadePortStatus[];
+  checked_at: string;
+};
+
 export type CascadeInput = {
   entry_host: string;
   entry_ssh_user: string;
@@ -370,6 +392,7 @@ export const api = {
       body: country_code === undefined ? { server_address } : { server_address, country_code },
     }),
   cascadeSettings: () => request<CascadeSettings>("/api/settings/cascade"),
+  cascadeStatus: () => request<CascadeStatus>("/api/cascade/status"),
   saveCascadeSettings: (body: CascadeInput) =>
     request<CascadeSettings>("/api/settings/cascade", { method: "PUT", body }),
   provisionCascade: (body: CascadeProvisionInput) =>

@@ -289,6 +289,10 @@ func (s *Server) getCascadeSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, s.panel.CascadeSettings())
 }
 
+func (s *Server) cascadeStatus(c *gin.Context) {
+	c.JSON(http.StatusOK, s.panel.CascadeStatus(c.Request.Context()))
+}
+
 func (s *Server) putCascadeSettings(c *gin.Context) {
 	var req panel.CascadeInput
 	if !bindJSON(c, &req) {

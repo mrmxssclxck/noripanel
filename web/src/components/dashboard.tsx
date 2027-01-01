@@ -17,6 +17,7 @@ import { InboundsCard } from "@/components/inbounds-card";
 import { UsersCard } from "@/components/users-card";
 import { CertsCard } from "@/components/certs-card";
 import { CascadeEntryCard } from "@/components/cascade-entry-card";
+import { CascadeStatusCard } from "@/components/cascade-status-card";
 import { CdnCard } from "@/components/cdn-card";
 import { TelegramCard } from "@/components/telegram-card";
 import { SystemCard } from "@/components/system-card";
@@ -576,6 +577,7 @@ export function Dashboard({ user, onUserChange, onLogout, onRequireTwoFactor }: 
             <div key={section} className="page-enter px-4 pb-5 sm:px-7 sm:pb-7">
               {section === "dashboard" && (
                 <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+                  <CascadeStatusCard tick={tick} />
                   <StatusCard tick={tick} />
                   <CoreCard tick={tick} onChanged={changed} />
                   <SystemCard tick={tick} />

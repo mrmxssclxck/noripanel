@@ -894,6 +894,46 @@ func TestSubscriptionCountryFlag(t *testing.T) {
 	}
 }
 
+func TestCascadeStatus(t *testing.T) {
+	if ip, port, ok := parseProcAddr("0100007F:1F90"); !ok || ip != "127.0.0.1" || port != 8080 {
+		t.Errorf("parseProcAddr IPv4 = %q %d %v", ip, port, ok)
+	}
+	if ip, port, ok := parseProcAddr("00000000000000000000000001000000:0016"); !ok || ip != "::1" || port != 22 {
+		t.Errorf("parseProcAddr IPv6 = %q %d %v", ip, port, ok)
+	}
+
+	ctx := context.Background()
+	p, _ := newTestService(t)
+	if st := p.CascadeStatus(ctx); st.Configured || st.Active {
+		t.Errorf("unconfigured cascade status = %+v", st)
+	}
+
+	installFakeXray(t, p)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+	if _, err := p.CreateInbound(ctx, InboundInput{Name: "Reality", Protocol: xray.ProtocolVLESSReality, Port: port}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SaveCascadeSettings(CascadeInput{EntryHost: "127.0.0.1", SSH: true, SSHUser: "root", SSHPort: 22, SSHKey: "/root/.ssh/id_ed25519_relay"}); err != nil {
+		t.Fatal(err)
+	}
+	st := p.CascadeStatus(ctx)
+	if !st.Configured || st.EntryHost != "127.0.0.1" || len(st.Ports) != 1 {
+		t.Fatalf("cascade status = %+v", st)
+	}
+	if !st.Ports[0].Checked || !st.Ports[0].OK || !st.Active {
+		t.Errorf("expected reachable relay port and active cascade: %+v", st)
+	}
+	_ = ln.Close()
+	if st := p.CascadeStatus(ctx); st.Active {
+		t.Errorf("cascade must be inactive when relay port is closed: %+v", st)
+	}
+}
+
 func TestPanelPortsReservedWhenHTTPSEnabled(t *testing.T) {
 	ctx := context.Background()
 	p, _ := newTestService(t)
