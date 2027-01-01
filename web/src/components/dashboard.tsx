@@ -11,6 +11,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AdminPasswordForm } from "@/components/admin-password-form";
 import { CoreCard } from "@/components/core-card";
 import { InboundsCard } from "@/components/inbounds-card";
 import { UsersCard } from "@/components/users-card";
@@ -195,9 +196,10 @@ function TotpDisableForm({ onDisabled }: { onDisabled: () => void }) {
 type SecurityProps = {
   user: User;
   onUserChange: (user: User) => void;
+  onRequireTwoFactor: (token: string) => void;
 };
 
-function SecurityCard({ user, onUserChange }: SecurityProps) {
+function SecurityCard({ user, onUserChange, onRequireTwoFactor }: SecurityProps) {
   const [setup, setSetup] = useState<{ qr: string; otpauth_url: string } | null>(null);
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
   const [error, setError] = useState("");
@@ -291,6 +293,17 @@ function SecurityCard({ user, onUserChange }: SecurityProps) {
         )}
 
         {user.totp_enabled && <TotpDisableForm onDisabled={() => onUserChange({ ...user, totp_enabled: false })} />}
+
+        <div className="space-y-4 border-t border-edge/70 pt-5">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            Пароль администратора
+            <InfoHint title="Смена пароля">
+              После смены пароля все остальные сессии администратора завершаются. Если включена 2FA, потребуется
+              подтвердить вход кодом из приложения.
+            </InfoHint>
+          </div>
+          <AdminPasswordForm onRequireTwoFactor={onRequireTwoFactor} />
+        </div>
       </CardContent>
     </Card>
   );
@@ -300,6 +313,7 @@ type DashboardProps = {
   user: User;
   onUserChange: (user: User) => void;
   onLogout: () => void;
+  onRequireTwoFactor: (token: string) => void;
 };
 
 type Section = "dashboard" | "inbounds" | "cascade" | "cdn" | "stub" | "users";
@@ -422,7 +436,7 @@ function NavIcon({ id }: { id: Section }) {
   }
 }
 
-export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
+export function Dashboard({ user, onUserChange, onLogout, onRequireTwoFactor }: DashboardProps) {
   const [tick, setTick] = useState(0);
   const [section, setSection] = useState<Section>(() => initialSection());
   const changed = () => setTick((t) => t + 1);
@@ -567,7 +581,11 @@ export function Dashboard({ user, onUserChange, onLogout }: DashboardProps) {
                   <SystemCard tick={tick} />
                   <ChecksCard tick={tick} />
                   <TelegramCard tick={tick} onChanged={changed} />
-                  <SecurityCard user={user} onUserChange={onUserChange} />
+                  <SecurityCard
+                    user={user}
+                    onUserChange={onUserChange}
+                    onRequireTwoFactor={onRequireTwoFactor}
+                  />
                 </div>
               )}
 

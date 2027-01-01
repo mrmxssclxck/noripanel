@@ -54,6 +54,7 @@ export default function App() {
         user={phase.user}
         onUserChange={(user) => setPhase({ kind: "ready", user })}
         onLogout={logout}
+        onRequireTwoFactor={(token) => setPhase({ kind: "2fa", token })}
       />
     );
   }

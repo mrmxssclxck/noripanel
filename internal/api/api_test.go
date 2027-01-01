@@ -266,6 +266,39 @@ func TestTwoFactorLoginWithBackupCode(t *testing.T) {
 	}
 }
 
+func TestChangePasswordFromActiveSession(t *testing.T) {
+	h, _, _, password := newTestEnv(t)
+	rec := do(t, h, http.MethodPost, "/api/auth/login", map[string]string{"username": "admin", "password": password}, "")
+	stage := decode[nextResp](t, rec)
+	rec = do(t, h, http.MethodPost, "/api/auth/change-password", map[string]string{
+		"current_password": password, "new_password": "admin-pass-123",
+	}, stage.Token)
+	session := sessionCookieFrom(t, rec)
+
+	// Change password again using only the session cookie (as the dashboard form does).
+	rec = do(t, h, http.MethodPost, "/api/auth/change-password", map[string]string{
+		"current_password": "admin-pass-123", "new_password": "new-admin-pass-456",
+	}, "", session)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("session password change = %d: %s", rec.Code, rec.Body.String())
+	}
+	changed := decode[nextResp](t, rec)
+	if changed.Next != "done" || changed.User.Username != "admin" {
+		t.Fatalf("unexpected response: %+v", changed)
+	}
+	newSession := sessionCookieFrom(t, rec)
+	if rec := do(t, h, http.MethodGet, "/api/auth/me", nil, "", session); rec.Code != http.StatusUnauthorized {
+		t.Errorf("old session after password change = %d, want 401", rec.Code)
+	}
+	if rec := do(t, h, http.MethodGet, "/api/auth/me", nil, "", newSession); rec.Code != http.StatusOK {
+		t.Errorf("new session after password change = %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = do(t, h, http.MethodPost, "/api/auth/login", map[string]string{"username": "admin", "password": "new-admin-pass-456"}, "")
+	if rec.Code != http.StatusOK {
+		t.Errorf("login with new password = %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestSecurityHardening(t *testing.T) {
 	h, _, _, password := newTestEnv(t)
 
