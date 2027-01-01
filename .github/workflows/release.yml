@@ -5,6 +5,11 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing git tag to release (e.g. v0.2.0)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -14,40 +19,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Build frontend
-        working-directory: web
-        run: |
-          npm ci
-          npm run build
-
       - name: Test backend
         run: go test ./...
 
-      - name: Cross-compile binaries
+      - name: Build release binaries in Docker
         run: |
-          mkdir -p dist
-          for arch in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
-              -ldflags "-s -w -X main.UpdateRepo=${GITHUB_REPOSITORY} -X nori/internal/panel.UpdateRepo=${GITHUB_REPOSITORY}" \
-              -o "dist/nori-linux-$arch" ./cmd/nori
-          done
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "Building release $TAG (version $VERSION)"
+          docker build --target export \
+            --build-arg VERSION="$VERSION" \
+            --build-arg REPO="${{ github.repository }}" \
+            --output type=local,dest=dist .
+          ls -lh dist
           cd dist && sha256sum nori-linux-amd64 nori-linux-arm64 > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           files: |
             dist/nori-linux-amd64
             dist/nori-linux-arm64

@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 )
 
-const (
-	Version       = "0.1.0"
-	DefaultListen = "127.0.0.1:8080"
-)
+// Version is overridden at release build time via -ldflags "-X nori/internal/config.Version=<tag>".
+var Version = "0.1.0"
+
+const DefaultListen = "127.0.0.1:8080"
 
 // Dir returns the directory for configs, keys and the database.
 func Dir() string {
